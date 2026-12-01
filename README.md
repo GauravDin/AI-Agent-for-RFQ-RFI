@@ -1,0 +1,114 @@
+# Bid Workspace (AI Agent for RFQ / RFI)
+
+Bid Workspace is a Windows application for inbound RFP, RFQ and RFI review. It uses a FastAPI, SQLite and Ollama backend with a React + Vite frontend covering document intake, cited requirement review, approved knowledge, response drafts, addenda, tasks, clarifications, validation, approvals, exports and audit history.
+
+## Repository Structure
+
+- `start.bat` / `scripts/start.ps1` — one-click Windows launcher that checks/installs prerequisites, creates the Python virtual environment, installs dependencies, pulls Ollama models, and starts both services.
+- `backend/` — FastAPI API, document parsers (PDF/DOCX/XLSX/PPTX/OCR/EML/ZIP), SQLite store, and Ollama extraction/drafting pipeline (see [backend/README.md](backend/README.md)).
+- `frontend/` — React + TypeScript + Vite web application (`http://127.0.0.1:5173`).
+- `tests/` — integration, browser, and benchmark scripts.
+
+## Prerequisites
+
+- **OS:** Windows 10/11 (PowerShell + `winget` for automated setup via `start.bat`)
+- **Python:** 3.11 – 3.14 (3.12 recommended)
+- **Node.js:** 22.12.0 or later
+- **Ollama:** local LLM runtime (`qwen3.5:4b` and `qwen3-embedding:4b`, ~6 GB total storage)
+- **Tesseract OCR:** with `eng` trained data (optional `OCR_LANG` for additional languages)
+
+> When using `start.bat`, missing Python, Node.js, Ollama, or Tesseract packages are installed automatically via Windows Package Manager (`winget`).
+
+## Quick Start (Windows Launcher)
+
+```powershell
+git clone https://github.com/GauravDin/AI-Agent-for-RFQ-RFI.git
+cd AI-Agent-for-RFQ-RFI
+.\start.bat
+```
+
+Or double-click `start.bat`. The launcher checks for compatible Python, Node.js, Ollama and Tesseract, and uses Windows Package Manager to install missing programs. Windows may ask for installer approval. The default generation and embedding models are `qwen3.5:4b` and `qwen3-embedding:4b`. They need about 6 GB of model storage together. Startup warms the generation model when it launches the backend. Later starts reuse installed dependencies, available models and healthy services.
+
+| Service | Address |
+| --- | --- |
+| Frontend | [http://127.0.0.1:5173](http://127.0.0.1:5173) |
+| Backend API | [http://127.0.0.1:8000/api](http://127.0.0.1:8000/api) |
+| API testing | [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs) |
+
+Use `start.bat -NoBrowser` to run the same checks without opening a tab. If a port belongs to another application, the launcher identifies its process ID. After closing that application, retry startup. Startup, installation and service logs are in `.runtime/logs/`.
+
+The launcher reuses an existing `backend/data` database or a single legacy `data` database at the repository root. If both exist, set `RFP_DATA_DIR` to the intended dataset before starting. Relative overrides resolve from `backend/`. Set `OCR_LANG` to the installed OCR languages if English is insufficient. Set `ENABLE_LEGACY_CONVERSION=1` only when you need to use LibreOffice for trusted legacy `.doc` or `.ppt` files.
+
+## Manual Startup (Without `start.bat`)
+
+If you prefer to start Ollama, the backend, and the frontend manually in separate terminals, share the same `RFP_API_TOKEN` across both the backend and frontend processes so the Vite proxy can authenticate API calls:
+
+1. **Start Ollama and pull the default models:**
+   ```powershell
+   ollama serve
+   ollama pull qwen3.5:4b
+   ollama pull qwen3-embedding:4b
+   ```
+
+2. **Start the FastAPI backend** (from `backend/`):
+   ```powershell
+   cd backend
+   python -m venv .venv
+   .\.venv\Scripts\python.exe -c "import tomllib, subprocess, sys; deps=tomllib.load(open('pyproject.toml','rb'))['project']['dependencies']; subprocess.check_call([sys.executable,'-m','pip','install',*deps])"
+   $env:RFP_API_TOKEN = "your-local-dev-token"
+   $env:RFP_DATA_DIR = "data"
+   .\.venv\Scripts\python.exe -m uvicorn main:app --host 127.0.0.1 --port 8000
+   ```
+   *(Alternatively, use `uv sync --python 3.12` and `uv run uvicorn main:app --host 127.0.0.1 --port 8000`; see [backend/README.md](backend/README.md).)*
+
+3. **Start the React + Vite frontend** (in a second terminal, from `frontend/`):
+   ```powershell
+   cd frontend
+   npm ci
+   $env:RFP_API_TOKEN = "your-local-dev-token"
+   npm run dev
+   ```
+
+4. Open [http://127.0.0.1:5173](http://127.0.0.1:5173) in your browser.
+
+## AI Configuration
+
+In **AI Configuration → Ollama**, choose **Use** beside a model. The backend downloads missing weights, warms the model, and saves the selection for this database. Extraction, issue analysis and drafting use the same active generation model. The embedding model continues to serve knowledge search. The **Cloud Models** tab shows this installation’s local-only policy.
+
+The default extraction settings are a 4,096-token context, a 1,280-token output ceiling, a 75-second stream idle timeout, a 180-second generation deadline and a 15-minute keep-alive. Override them with `RFP_CONTEXT`, `RFP_OUTPUT`, `RFP_STREAM_IDLE`, `RFP_MODEL_DEADLINE` and `RFP_KEEP_ALIVE` before starting. Larger issue-analysis and drafting requests can use their existing evidence scope with up to 16,384 tokens of context by default. `RFP_REASONING=off` disables selective thinking in recall, and `RFP_WARMUP=0` skips startup warm-up. `RFP_LLM` sets the first-run default when no selection exists. Changes to launcher environment settings take effect on a new service launch.
+
+**Documents → Extraction runs** shows committed progress, failures by stage, and how each source segment was handled. Interrupted runs and partial runs with failed batches can resume from saved checkpoints. For existing files, **Refresh source parsing** applies the current parser and retains earlier evidence links and run history.
+
+The recall pass can check a flagged PDF page or raster frame with a local vision-capable model, then surface regions for manual inspection. Set `RFP_VISUAL_REVIEW=auto` for weak OCR regions, `always` to sample every eligible document, or `off` to disable it. `RFP_VISUAL_PAGES` limits inspection to 0–5 pages or frames per document and defaults to 1. Requirement evidence links to parsed source text.
+
+Identical source selections and settings reuse a completed run. Extraction also checks retained requirements when a model or source revision changes. The Compliance view flags historical duplicates and potential conflicts for review. Existing review decisions remain attached to their original evidence.
+
+## Manage workspaces
+
+Create, search, open, edit, and delete opportunities from **Workspaces**. **Overview** also provides edit and delete controls. Deleting an opportunity moves it to **Trash**. The workspace and its records become accessible again when restored. Edit, delete, and restore actions are recorded in the workspace audit log.
+
+## API credentials
+
+Vite adds the bearer credential on the server. Start the application through the launcher so both services use the same credential. For direct API testing, run `start.bat -ShowApiToken` in a private terminal and enter the token in Swagger's **Authorize** dialog. HTTP clients send `Authorization: Bearer <token>`. The generated credential is encrypted for the current Windows account using DPAPI. If you start with a custom `RFP_API_TOKEN`, use that same value for API testing.
+
+This is a loopback-only, single-operator pilot. Exports are drafts for human review. The application can record an external submission receipt. An authorized operator completes the actual submission outside the application.
+
+## Verification
+
+Run the test commands from the repository root. For live tests, launch with `RFP_DATA_DIR` set to a disposable directory before running the HTTP or browser scripts. They create test workspaces in the active database.
+
+```powershell
+backend\.venv\Scripts\python.exe -m pip install pytest
+$env:TESSERACT_CMD = 'C:\Program Files\Tesseract-OCR\tesseract.exe'
+$env:RFP_DATA_DIR = Join-Path $PWD '.runtime/test-data'
+backend\.venv\Scripts\python.exe -m pytest -q backend
+npm.cmd --prefix frontend run build
+.\start.bat -NoBrowser
+backend\.venv\Scripts\python.exe tests\integration.py
+npm.cmd install --prefix .runtime/browser-test --no-audit --no-fund playwright-core
+node tests\browser.mjs
+```
+
+The browser test uses installed Microsoft Edge and the configured local models. Set `RFP_TEST_BROWSER=chrome` to use installed Google Chrome. See `backend/README.md` for parser coverage, model evaluation and pilot limitations.
+#   A I - A g e n t - f o r - R F Q - R F I  
+ 

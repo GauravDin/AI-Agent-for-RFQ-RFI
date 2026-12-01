@@ -1,0 +1,1017 @@
+{
+  "ocr": false,
+  "table_detection": false,
+  "counts": {
+    "parsed": 87
+  },
+  "files": [
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/AVAADA Energy/ABAC Policy Avaada.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 84,
+      "characters": 19692,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/AVAADA Energy/GCC.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 885,
+      "characters": 141279,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/AVAADA Energy/RFP - Datalake.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 215,
+      "characters": 23539,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/AVAADA Energy/RFP Addendum.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 115,
+      "characters": 9291,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/AVAADA Energy/Standard NDA - Avaada.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 20,
+      "characters": 20032,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/AWS Application Managed Services_ Sun Pharma_Scope Slide.pptx",
+      "format": ".pptx",
+      "status": "parsed",
+      "blocks": 11,
+      "characters": 850,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Buffet  More_BRD_v1.13_Mob App and Website.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 288,
+      "characters": 21315,
+      "warnings": [
+        "Page 1: OCR candidate not processed",
+        "Page 1: raster/diagram content requires visual review",
+        "Page 4: OCR candidate not processed",
+        "Page 4: raster/diagram content requires visual review",
+        "Page 19: OCR candidate not processed",
+        "Page 19: raster/diagram content requires visual review",
+        "Page 22: OCR candidate not processed",
+        "Page 22: raster/diagram content requires visual review",
+        "Page 24: OCR candidate not processed",
+        "Page 24: raster/diagram content requires visual review",
+        "Page 25: OCR candidate not processed",
+        "Page 25: raster/diagram content requires visual review",
+        "Page 29: OCR candidate not processed",
+        "Page 29: raster/diagram content requires visual review"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Charger Installation Process_Vendor Document.pptx",
+      "format": ".pptx",
+      "status": "parsed",
+      "blocks": 10,
+      "characters": 1665,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Cloud Analytics Platform_SAVWIPL_Request For Proposal_V1.2.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 205,
+      "characters": 29006,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/CMS.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 169,
+      "characters": 8231,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Crompton Mobile App Requirement/Crompton Requirement Document_for Wellness app.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 63,
+      "characters": 3754,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Crompton Mobile App Requirement/Scope of Native Mobile App_ Crompton120825.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 66,
+      "characters": 8514,
+      "warnings": [
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/CRPF RFP-AMS SELO 1/Scope of Work AMC SELO 1.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 90,
+      "characters": 22122,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/EV Architecture.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 31,
+      "characters": 382,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Imperial Auto WMS requirement/MTSL_Client_WMS Requriement .xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 59,
+      "characters": 4530,
+      "warnings": [
+        "xl/media/image1.jpeg: embedded image not OCR processed",
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Imperial Auto WMS requirement/MTSL_IAI Bhagola_WMS Requriement.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 74,
+      "characters": 6512,
+      "warnings": [
+        "xl/media/image1.jpeg: embedded image not OCR processed",
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/2-10T FLEX DEMO SHEET.xlsm",
+      "format": ".xlsm",
+      "status": "parsed",
+      "blocks": 2057,
+      "characters": 379929,
+      "warnings": [
+        "Macros not executed; cached values may be stale",
+        "Sheet Pilot BOM: formulas without cached values",
+        "Sheet Rules: formulas without cached values",
+        "xl/media/image1.png: embedded image not OCR processed",
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/Centralized Work Queue Requirements v1.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 104,
+      "characters": 7342,
+      "warnings": [
+        "word/media/image1.png: embedded image not OCR processed"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/Details of Refrigeration Circuit 3-26-25.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 59,
+      "characters": 3708,
+      "warnings": [
+        "Page 1: OCR candidate not processed",
+        "Page 8: OCR candidate not processed",
+        "Page 8: raster/diagram content requires visual review"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/Freight Configurator Requirements V2.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 61,
+      "characters": 5195,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/KCC-Freight Configurator Request_Queries.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 26,
+      "characters": 3298,
+      "warnings": [
+        "xl/media/image1.png: embedded image not OCR processed",
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/KCC-Freight Configurator Request_Queries_04022025.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 38,
+      "characters": 5599,
+      "warnings": [
+        "xl/media/image1.png: embedded image not OCR processed",
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/KCC-Freight Configurator Request_Queries_05022025.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 23,
+      "characters": 2959,
+      "warnings": [
+        "xl/media/image1.png: embedded image not OCR processed",
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/KCC-NPD Product Development Tool Software Request_Queries.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 32,
+      "characters": 4551,
+      "warnings": [
+        "xl/media/image1.png: embedded image not OCR processed",
+        "xl/media/image2.png: embedded image not OCR processed",
+        "xl/media/image4.png: embedded image not OCR processed",
+        "xl/media/image6.png: embedded image not OCR processed",
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/NPD24-007 WORKFLOW EXAMPLE UPDATE 3-26-25.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 718,
+      "characters": 32459,
+      "warnings": [
+        "xl/media/image1.png: embedded image not OCR processed",
+        "xl/media/image2.png: embedded image not OCR processed",
+        "xl/media/image3.png: embedded image not OCR processed",
+        "xl/media/image4.png: embedded image not OCR processed",
+        "xl/media/image5.png: embedded image not OCR processed",
+        "xl/media/image6.png: embedded image not OCR processed",
+        "xl/media/image7.png: embedded image not OCR processed",
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/NPD27-007-REF-101.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 110,
+      "characters": 9441,
+      "warnings": [
+        "word/media/image1.png: embedded image not OCR processed"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/Query On Frieght Management Configurator.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 24,
+      "characters": 2738,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/KCC Requirements/Quote to Order Creation Process Requirements v3.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 155,
+      "characters": 10265,
+      "warnings": [
+        "word/media/image1.png: embedded image not OCR processed",
+        "word/media/image2.png: embedded image not OCR processed",
+        "word/media/image3.png: embedded image not OCR processed",
+        "word/media/image4.png: embedded image not OCR processed",
+        "word/media/image5.png: embedded image not OCR processed",
+        "word/media/image6.png: embedded image not OCR processed"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Request_for_Information_(RFI)_for_Optimizing_Utility_Expense_Management_System (1) 1.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 67,
+      "characters": 4501,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Requirement_SOW- Suzuki.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 20,
+      "characters": 7970,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Rosmerta Digital IT Requirements_060624.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 59,
+      "characters": 11154,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/SKODA dealer Management -RFP/Enquiry Letter cum Scope of Work.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 603,
+      "characters": 48952,
+      "warnings": [
+        "Page 1: OCR candidate not processed",
+        "Page 2: OCR candidate not processed"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/SKODA dealer Management -RFP/Enquiry Letter.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 39,
+      "characters": 1995,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/SKODA dealer Management -RFP/Information Security Requirements for Application Service Providers_V3.0.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 180,
+      "characters": 22733,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/SKODA dealer Management -RFP/RFQ - Scope of Work.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 11,
+      "characters": 66,
+      "warnings": [
+        "Page 1: OCR candidate not processed",
+        "Page 1: raster/diagram content requires visual review",
+        "Page 1: no readable text",
+        "Page 2: OCR candidate not processed",
+        "Page 3: OCR candidate not processed",
+        "Page 4: OCR candidate not processed",
+        "Page 7: OCR candidate not processed",
+        "Page 7: no readable text"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/SKODA dealer Management -RFP/Terms and Conditions General Procurement.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 290,
+      "characters": 76146,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/SOW_Tata EV.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 34,
+      "characters": 4202,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/STARWire Scope & Requirement/Comparision RFQ Management.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 14,
+      "characters": 1661,
+      "warnings": [
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/STARWire Scope & Requirement/MTSL_StarWire_Scope of Work_VPS.pptx",
+      "format": ".pptx",
+      "status": "parsed",
+      "blocks": 45,
+      "characters": 6504,
+      "warnings": [
+        "Slide 1; shape 7: embedded image not OCR processed",
+        "Slide 6; shape 4: embedded image not OCR processed",
+        "Slide 6; shape 16: embedded image not OCR processed",
+        "Slide 6; shape 18: embedded image not OCR processed",
+        "Slide 6; shape 29: embedded image not OCR processed",
+        "Slide 6; shape 30: embedded image not OCR processed",
+        "Slide 7; shape 7: embedded image not OCR processed"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/STARWire Scope & Requirement/Scope _VPS.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 16,
+      "characters": 2981,
+      "warnings": [
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Tentative Requirements___.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 126,
+      "characters": 21980,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Thomson Digital_RFP 1/Bundling Procedure Automation.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 32,
+      "characters": 4249,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Thomson Digital_RFP 1/Graphics Procedure Automation.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 39,
+      "characters": 4059,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Thomson Digital_RFP 2/AS Procedure Automation.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 90,
+      "characters": 5899,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Thomson Digital_RFP 2/Copyediting Procedure Automation.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 17,
+      "characters": 697,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/V2_CorporateWebsiteSOW.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 32,
+      "characters": 1899,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Wakefit Requirement/Conversational Ecom Bot for Making Recommendation.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 46,
+      "characters": 2610,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/D&A RFPs/Wakefit Requirement/Escalation Response and Tracking.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 52,
+      "characters": 2883,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/AAI_Scope of Work-Brief for budgetary proposal v2.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 201,
+      "characters": 25667,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/ALPINE_Digital Transformation Program - RFI.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 111,
+      "characters": 11055,
+      "warnings": [
+        "word/media/image1.png: embedded image not OCR processed",
+        "word/media/image2.png: embedded image not OCR processed",
+        "word/media/image3.png: embedded image not OCR processed",
+        "word/media/image4.png: embedded image not OCR processed",
+        "word/media/image5.png: embedded image not OCR processed",
+        "word/media/image6.png: embedded image not OCR processed",
+        "word/media/image7.png: embedded image not OCR processed",
+        "word/media/image8.png: embedded image not OCR processed",
+        "word/media/image9.png: embedded image not OCR processed",
+        "word/media/image10.png: embedded image not OCR processed"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/AMS_Scope_SLA Details_V2.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 50,
+      "characters": 3718,
+      "warnings": [
+        "Page 1: OCR candidate not processed",
+        "Page 1: raster/diagram content requires visual review"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Avaada - ERP Evaluation RFP Draft V1.4.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 544,
+      "characters": 49995,
+      "warnings": [
+        "Page 24: OCR candidate not processed",
+        "Page 24: raster/diagram content requires visual review",
+        "Page 25: OCR candidate not processed",
+        "Page 25: raster/diagram content requires visual review",
+        "Page 26: OCR candidate not processed",
+        "Page 26: raster/diagram content requires visual review",
+        "Page 27: OCR candidate not processed",
+        "Page 27: raster/diagram content requires visual review"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/BOB Financial RFP- oracle ERP Requirement/Addendum 03- Updates in ERP RFP.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 20,
+      "characters": 2949,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/BOB Financial RFP- oracle ERP Requirement/Addendum 04 - Extension of submission of Bid - Oracle Fusion ERP cloud solutions.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 14,
+      "characters": 510,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/BOB Financial RFP- oracle ERP Requirement/Bank of Baroda_RFP for Implementation of Oracle Fusion ERP Cloud Solution.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 254,
+      "characters": 110286,
+      "warnings": [
+        "Page 35: OCR candidate not processed",
+        "Page 35: no readable text",
+        "Page 36: OCR candidate not processed",
+        "Page 36: no readable text",
+        "Page 37: OCR candidate not processed",
+        "Page 37: no readable text",
+        "Page 38: OCR candidate not processed",
+        "Page 38: no readable text",
+        "Page 39: OCR candidate not processed",
+        "Page 39: no readable text",
+        "Page 40: OCR candidate not processed",
+        "Page 40: no readable text",
+        "Page 41: OCR candidate not processed",
+        "Page 41: no readable text"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/BOB Financial RFP- oracle ERP Requirement/ERP users requirements (1).pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 16,
+      "characters": 1998,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/BOB Financial RFP- oracle ERP Requirement/Prebid Responses 17052022 (1).pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 403,
+      "characters": 33359,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/BOB Financial RFP- oracle ERP Requirement/Revised Appendix 02 - Bill of Material Oracle.xlsx",
+      "format": ".xlsx",
+      "status": "parsed",
+      "blocks": 9,
+      "characters": 465,
+      "warnings": [
+        "Merged cell ranges present; verify header associations"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/CHEMAF SCOPE OF WORK PROJECT INFRA.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 97,
+      "characters": 5207,
+      "warnings": [
+        "word/media/image1.png: embedded image not OCR processed",
+        "word/media/image2.png: embedded image not OCR processed",
+        "word/media/image3.png: embedded image not OCR processed"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/DIB_RFP-Enterprise Architecture and Integrations Managed Services Template V.20.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 131,
+      "characters": 13063,
+      "warnings": [
+        "word/media/image1.png: embedded image not OCR processed",
+        "Embedded Office objects require separate upload"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Fanuc India RFP (ERP)/FANUC India - Service Management, HRMS, Customer Portal and E-Commerce.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 106,
+      "characters": 16757,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Fanuc India RFP (ERP)/FANUC INDIA ERP REQUIREMENT DOCUMENT v1.1.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 78,
+      "characters": 7800,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/GAIL RFP/gembidding2793107_20211026_121531.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 95,
+      "characters": 11783,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/GAIL RFP/RFP_1635228293.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 1399,
+      "characters": 286426,
+      "warnings": [
+        "Page 88: OCR candidate not processed",
+        "Page 88: raster/diagram content requires visual review"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Golyan Group - SAP Success Factor Implementation Scope V2.0.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 127,
+      "characters": 8348,
+      "warnings": [
+        "Page 1: OCR candidate not processed",
+        "Page 1: raster/diagram content requires visual review"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Plassar_Requirement Document (Scope).pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 31,
+      "characters": 6433,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Port of Okland_RFP-16-17-17-Oracle-E-Business-Suite-Upgrade-to-R12.2.x.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 758,
+      "characters": 149994,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Request-For-Proposal - EAM Integration V.1 - 07 Sep 2022.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 192,
+      "characters": 19120,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/RFP-ERP-TCIL.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 2180,
+      "characters": 410925,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/SAIL Tender Document.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 813,
+      "characters": 110236,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/SAIL_GeM-Bidding-7138997.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 141,
+      "characters": 11274,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/TASL - ERP Implementation Requirement - 29th June.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 485,
+      "characters": 19183,
+      "warnings": [
+        "Page 17: OCR candidate not processed",
+        "Page 25: OCR candidate not processed"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Tawazun Appendix A Technical Scope of Work_Oracle iProcurment Sourcing with supplier Portal.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 121,
+      "characters": 9368,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Tawazun_RFP Summary.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 217,
+      "characters": 29869,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Tawazun_SOW_210520_Managed ERP Services v1.0 (1).pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 109,
+      "characters": 6722,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/ERP RFPs/Tender Document_SAIL.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 813,
+      "characters": 110288,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/09022026_ TwinFusion_RFP_BRD_Document_Final_version_.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 1521,
+      "characters": 114739,
+      "warnings": [
+        "Page 1: OCR candidate not processed",
+        "Page 1: raster/diagram content requires visual review",
+        "Page 2: OCR candidate not processed",
+        "Page 2: raster/diagram content requires visual review",
+        "Page 3: OCR candidate not processed",
+        "Page 3: raster/diagram content requires visual review",
+        "Page 4: OCR candidate not processed",
+        "Page 4: raster/diagram content requires visual review",
+        "Page 5: OCR candidate not processed",
+        "Page 5: raster/diagram content requires visual review",
+        "Page 6: OCR candidate not processed",
+        "Page 6: raster/diagram content requires visual review",
+        "Page 7: OCR candidate not processed",
+        "Page 7: raster/diagram content requires visual review",
+        "Page 8: OCR candidate not processed",
+        "Page 8: raster/diagram content requires visual review",
+        "Page 9: OCR candidate not processed",
+        "Page 9: raster/diagram content requires visual review",
+        "Page 10: OCR candidate not processed",
+        "Page 10: raster/diagram content requires visual review",
+        "Page 11: OCR candidate not processed",
+        "Page 11: raster/diagram content requires visual review",
+        "Page 12: OCR candidate not processed",
+        "Page 12: raster/diagram content requires visual review",
+        "Page 13: OCR candidate not processed",
+        "Page 13: raster/diagram content requires visual review",
+        "Page 14: OCR candidate not processed",
+        "Page 14: raster/diagram content requires visual review",
+        "Page 15: OCR candidate not processed",
+        "Page 15: raster/diagram content requires visual review",
+        "Page 16: OCR candidate not processed",
+        "Page 16: raster/diagram content requires visual review",
+        "Page 17: OCR candidate not processed",
+        "Page 17: raster/diagram content requires visual review",
+        "Page 18: OCR candidate not processed",
+        "Page 18: raster/diagram content requires visual review",
+        "Page 19: OCR candidate not processed",
+        "Page 19: raster/diagram content requires visual review",
+        "Page 20: OCR candidate not processed",
+        "Page 20: raster/diagram content requires visual review",
+        "Page 21: OCR candidate not processed",
+        "Page 21: raster/diagram content requires visual review",
+        "Page 22: OCR candidate not processed",
+        "Page 22: raster/diagram content requires visual review",
+        "Page 23: OCR candidate not processed",
+        "Page 23: raster/diagram content requires visual review",
+        "Page 24: OCR candidate not processed",
+        "Page 24: raster/diagram content requires visual review",
+        "Page 25: OCR candidate not processed",
+        "Page 25: raster/diagram content requires visual review",
+        "Page 26: OCR candidate not processed",
+        "Page 26: raster/diagram content requires visual review",
+        "Page 27: OCR candidate not processed",
+        "Page 27: raster/diagram content requires visual review",
+        "Page 28: OCR candidate not processed",
+        "Page 28: raster/diagram content requires visual review",
+        "Page 29: OCR candidate not processed",
+        "Page 29: raster/diagram content requires visual review",
+        "Page 30: OCR candidate not processed",
+        "Page 30: raster/diagram content requires visual review",
+        "Page 31: OCR candidate not processed",
+        "Page 31: raster/diagram content requires visual review",
+        "Page 32: OCR candidate not processed",
+        "Page 32: raster/diagram content requires visual review",
+        "Page 33: OCR candidate not processed",
+        "Page 33: raster/diagram content requires visual review",
+        "Page 34: OCR candidate not processed",
+        "Page 34: raster/diagram content requires visual review",
+        "Page 35: OCR candidate not processed",
+        "Page 35: raster/diagram content requires visual review",
+        "Page 36: OCR candidate not processed",
+        "Page 36: raster/diagram content requires visual review",
+        "Page 37: OCR candidate not processed",
+        "Page 37: raster/diagram content requires visual review",
+        "Page 38: OCR candidate not processed",
+        "Page 38: raster/diagram content requires visual review",
+        "Page 39: OCR candidate not processed",
+        "Page 39: raster/diagram content requires visual review",
+        "Page 40: OCR candidate not processed",
+        "Page 40: raster/diagram content requires visual review",
+        "Page 41: OCR candidate not processed",
+        "Page 41: raster/diagram content requires visual review",
+        "Page 42: OCR candidate not processed",
+        "Page 42: raster/diagram content requires visual review",
+        "Page 43: OCR candidate not processed",
+        "Page 43: raster/diagram content requires visual review",
+        "Page 44: OCR candidate not processed",
+        "Page 44: raster/diagram content requires visual review",
+        "Page 45: OCR candidate not processed",
+        "Page 45: raster/diagram content requires visual review",
+        "Page 46: OCR candidate not processed",
+        "Page 46: raster/diagram content requires visual review",
+        "Page 47: OCR candidate not processed",
+        "Page 47: raster/diagram content requires visual review",
+        "Page 48: OCR candidate not processed",
+        "Page 48: raster/diagram content requires visual review",
+        "Page 49: OCR candidate not processed",
+        "Page 49: raster/diagram content requires visual review",
+        "Page 50: OCR candidate not processed",
+        "Page 50: raster/diagram content requires visual review",
+        "Page 51: OCR candidate not processed",
+        "Page 51: raster/diagram content requires visual review",
+        "Page 52: OCR candidate not processed",
+        "Page 52: raster/diagram content requires visual review",
+        "Page 53: OCR candidate not processed",
+        "Page 53: raster/diagram content requires visual review",
+        "Page 54: OCR candidate not processed",
+        "Page 54: raster/diagram content requires visual review",
+        "Page 55: OCR candidate not processed",
+        "Page 55: raster/diagram content requires visual review",
+        "Page 56: OCR candidate not processed",
+        "Page 56: raster/diagram content requires visual review",
+        "Page 57: OCR candidate not processed",
+        "Page 57: raster/diagram content requires visual review",
+        "Page 58: OCR candidate not processed",
+        "Page 58: raster/diagram content requires visual review",
+        "Page 59: OCR candidate not processed",
+        "Page 59: raster/diagram content requires visual review",
+        "Page 60: OCR candidate not processed",
+        "Page 60: raster/diagram content requires visual review",
+        "Page 61: OCR candidate not processed",
+        "Page 61: raster/diagram content requires visual review",
+        "Page 62: OCR candidate not processed",
+        "Page 62: raster/diagram content requires visual review",
+        "Page 63: OCR candidate not processed",
+        "Page 63: raster/diagram content requires visual review",
+        "Page 64: OCR candidate not processed",
+        "Page 64: raster/diagram content requires visual review",
+        "Page 65: OCR candidate not processed",
+        "Page 65: raster/diagram content requires visual review",
+        "Page 66: OCR candidate not processed",
+        "Page 66: raster/diagram content requires visual review",
+        "Page 67: OCR candidate not processed",
+        "Page 67: raster/diagram content requires visual review",
+        "Page 68: OCR candidate not processed",
+        "Page 68: raster/diagram content requires visual review",
+        "Page 69: OCR candidate not processed",
+        "Page 69: raster/diagram content requires visual review",
+        "Page 70: OCR candidate not processed",
+        "Page 70: raster/diagram content requires visual review",
+        "Page 71: OCR candidate not processed",
+        "Page 71: raster/diagram content requires visual review",
+        "Page 72: OCR candidate not processed",
+        "Page 72: raster/diagram content requires visual review",
+        "Page 73: OCR candidate not processed",
+        "Page 73: raster/diagram content requires visual review",
+        "Page 74: OCR candidate not processed",
+        "Page 74: raster/diagram content requires visual review"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/Ashirvad Pipes OEE Proof of Concept - BRD Document.v1.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 122,
+      "characters": 10941,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/BRS_ System alert for auto replenishment at line side.doc",
+      "format": ".doc",
+      "status": "parsed",
+      "blocks": 54,
+      "characters": 2016,
+      "warnings": [
+        "word/media/image1.png: embedded image not OCR processed",
+        "word/media/image2.png: embedded image not OCR processed",
+        "Legacy conversion: locators refer to converted representation; verify fidelity"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/Chlorine bottling digitization.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 38,
+      "characters": 3392,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/CR_Waghodia_LMS_Detailed_RFP_ SM 0409.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 524,
+      "characters": 27926,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/DELMIA_Apriso_MES_SOW.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 44,
+      "characters": 5226,
+      "warnings": [
+        "word/media/image1.png: embedded image not OCR processed",
+        "word/media/image2.png: embedded image not OCR processed"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/Functional Requirement Document_SOW_Traceability_Ahmednagar_Rev2.docx",
+      "format": ".docx",
+      "status": "parsed",
+      "blocks": 130,
+      "characters": 13891,
+      "warnings": [
+        "word/media/image1.png: embedded image not OCR processed",
+        "Text boxes/tracked revisions may require manual review"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/MES CARL Factory_31 Oct 2023_Rev2.0v1.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 439,
+      "characters": 26664,
+      "warnings": [
+        "Page 15: OCR candidate not processed",
+        "Page 15: raster/diagram content requires visual review",
+        "Page 20: OCR candidate not processed",
+        "Page 20: raster/diagram content requires visual review"
+      ]
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/RFP Document - CMS_EMS Package.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 571,
+      "characters": 82406,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/RFQ- Pik2lite system with process pokayoke in 9S GB Assy at Pantnagar.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 235,
+      "characters": 21395,
+      "warnings": []
+    },
+    {
+      "file": "RFQ-RFI-SampleData/IOT RFPs/RFQ_Sequencing logic modification at TCF Shop V2.pdf",
+      "format": ".pdf",
+      "status": "parsed",
+      "blocks": 120,
+      "characters": 9819,
+      "warnings": []
+    }
+  ]
+}
