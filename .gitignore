@@ -1,8 +1,52 @@
-.runtime/
-backend/.venv/
-backend/data/
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Frontend
+node_modules/
+dist/
+build/
+
+# Database
+*.db
+*.sqlite
+*.sqlite3
+
+# Local application data
+uploads/
 data/
-**/__pycache__/
-**/.pytest_cache/
-frontend/node_modules/
-frontend/dist/
+logs/
+exports/
+*.log
+
+# AI model weights
+*.pt
+*.pth
+*.onnx
+*.safetensors
+
+# Runtime files and credentials
+.runtime/
+*.dpapi
+*.err
+
+# Temporary testing files
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Operating system
+.DS_Store
+Thumbs.db
