@@ -1,6 +1,6 @@
 """Single-operator pilot persistence, workspace scoped. No production tenant/RBAC claims."""
 from __future__ import annotations
-import os, sqlite3, uuid, json, hashlib
+import os, sqlite3, uuid, json, hashlib, logging
 from datetime import datetime, timezone
 from pathlib import Path
 from contextlib import contextmanager
@@ -11,6 +11,7 @@ def dump(v): return json.dumps(v,ensure_ascii=False,default=str)
 def sha(data): return hashlib.sha256(data).hexdigest()
 class Missing(Exception): pass
 class Conflict(Exception): pass
+LOG=logging.getLogger(__name__)
 
 class Store:
     def __init__(self, root=None):
@@ -22,6 +23,7 @@ class Store:
             CREATE TABLE IF NOT EXISTS records(workspace TEXT NOT NULL REFERENCES workspaces(id), kind TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL, PRIMARY KEY(workspace,kind,id));
             CREATE TABLE IF NOT EXISTS audit(seq INTEGER PRIMARY KEY AUTOINCREMENT, workspace TEXT NOT NULL, at TEXT NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, payload TEXT NOT NULL);
             CREATE TABLE IF NOT EXISTS settings(key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS pending_blob_deletes(hash TEXT PRIMARY KEY);
             CREATE INDEX IF NOT EXISTS record_document ON records(workspace,kind,json_extract(payload,'$.document_id'));
             CREATE INDEX IF NOT EXISTS audit_ws ON audit(workspace,seq);''')
     @contextmanager
@@ -52,6 +54,17 @@ class Store:
         after={**before,**changes,'revision':revision+1,'updated_at':now()}
         c.execute('UPDATE workspaces SET payload=? WHERE id=?',(dump(after),w))
         return before,after
+    def empty_trash(self,c,expected_revisions):
+        revisions={w['id']:w.get('revision',1) for w in self.workspaces(c,deleted=True)}
+        if revisions!=expected_revisions:
+            raise Conflict('Workspace Trash changed. Refresh the list and confirm again.')
+        for w in revisions:
+            c.execute('''INSERT OR IGNORE INTO pending_blob_deletes
+                SELECT json_extract(payload,'$.sha256') FROM records WHERE workspace=? AND kind='document' ''',(w,))
+            c.execute('DELETE FROM records WHERE workspace=?',(w,))
+            c.execute('DELETE FROM audit WHERE workspace=?',(w,))
+            c.execute('DELETE FROM workspaces WHERE id=?',(w,))
+        return len(revisions)
     def list(self,c,w,k):
         self.workspace(c,w); return [json.loads(r[0]) for r in c.execute('SELECT payload FROM records WHERE workspace=? AND kind=? ORDER BY rowid',(w,k))]
     def for_document(self,c,w,k,d):
@@ -63,6 +76,25 @@ class Store:
         return json.loads(r[0])
     def put(self,c,w,k,p,i=None):
         self.workspace(c,w); i=i or uid(); p={**p,'id':i,'updated_at':now()}; c.execute('INSERT INTO records VALUES(?,?,?,?) ON CONFLICT(workspace,kind,id) DO UPDATE SET payload=excluded.payload',(w,k,i,dump(p))); return p
+    def delete(self,c,w,k,i):
+        c.execute('DELETE FROM records WHERE workspace=? AND kind=? AND id=?',(w,k,i))
+    def delete_document_source(self,c,w,doc):
+        d=doc['id']
+        c.execute("DELETE FROM records WHERE workspace=? AND kind IN ('block','run') AND json_extract(payload,'$.document_id')=?",(w,d))
+        self.delete(c,w,'document',d)
+        c.execute('INSERT OR IGNORE INTO pending_blob_deletes VALUES(?)',(doc['sha256'],))
+    def clean_deleted_blobs(self):
+        # The write lock serializes the reference check with uploads, including reuse of the same hash.
+        with self.tx() as c:
+            for (h,) in c.execute('SELECT hash FROM pending_blob_deletes').fetchall():
+                referenced=c.execute("SELECT 1 FROM records WHERE kind='document' AND json_extract(payload,'$.sha256')=? LIMIT 1",(h,)).fetchone()
+                if not referenced:
+                    try: self.blob(h).unlink(missing_ok=True)
+                    except Missing: pass
+                    except OSError:
+                        LOG.warning('Could not remove an unreferenced original. Cleanup will be retried.',exc_info=True)
+                        continue
+                c.execute('DELETE FROM pending_blob_deletes WHERE hash=?',(h,))
     def log(self,c,w,action,p): c.execute('INSERT INTO audit(workspace,at,actor,action,payload) VALUES(?,?,?,?,?)',(w,now(),'local_operator',action,dump(p)))
     def audit(self,c,w):
         self.workspace(c,w); return [{**dict(r),'payload':json.loads(r['payload'])} for r in c.execute('SELECT * FROM audit WHERE workspace=? ORDER BY seq',(w,))]
@@ -71,8 +103,11 @@ class Store:
             row=c.execute('SELECT value FROM settings WHERE key=?',(key,)).fetchone()
             return json.loads(row[0]) if row else default
     def set_setting(self,key,value):
+        self.set_settings({key:value})
+    def set_settings(self,values):
         with self.tx() as c:
-            c.execute('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',(key,dump(value)))
+            c.executemany('INSERT INTO settings VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value',
+                          [(key,dump(value)) for key,value in values.items()])
     def save_blob(self,data):
         h=sha(data); path=self.files/h
         if not path.exists():

@@ -92,6 +92,9 @@ h1, h2, h3, p { overflow-wrap: anywhere; }
 .button.quiet, .text-button { color: #126257; }
 .button.quiet:hover:not(:disabled), .text-button:hover { background: #e9f5f1; }
 .button.small { padding: 6px 10px; min-height: 33px; }
+.button.icon-action { width: 40px; height: 40px; flex: 0 0 40px; padding: 0; }
+.extraction-activity li { padding: 3px 0; }
+.extraction-activity li[aria-current="step"] strong { color: #126257; }
 .button-row, .badges { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .workspace-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
 .table-scroll .workspace-actions { flex-wrap: nowrap; }

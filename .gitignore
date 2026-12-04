@@ -43,7 +43,7 @@ exports/
 *.err
 
 # Temporary testing files
-.pytest_cache/
+pytest-temp-*/
 .coverage
 htmlcov/
 

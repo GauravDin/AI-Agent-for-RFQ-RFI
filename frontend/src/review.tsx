@@ -1,7 +1,7 @@
 import { useCallback, useState } from 'react'
-import { ClipboardList, Download, History, ListChecks, Plus, ShieldCheck } from 'lucide-react'
+import { ClipboardList, Download, History, ListChecks, Pencil, Plus, ShieldCheck } from 'lucide-react'
 import { download, get, roles, type Audit, type WorkItem } from './api'
-import { Badge, Dialog, Empty, ErrorPanel, Form, Loading, Panel, date, dateTime, human, useActions, useLoad } from './ui'
+import { Badge, Dialog, Empty, ErrorPanel, Form, IconAction, Loading, Panel, date, dateTime, human, useActions, useLoad } from './ui'
 import { NoRecords, useSave, useWorkspace } from './workspace'
 
 type WorkKind = 'task' | 'clarification'
@@ -18,12 +18,12 @@ function WorkList({ kind }: { kind: WorkKind }) {
   const [item, setItem] = useState<WorkItem>()
   const all = kind === 'task' ? tasks : clarifications
   return <Panel title={kind === 'task' ? 'Tasks' : 'Clarifications'} subtitle={kind === 'task' ? 'Assign owners and track outstanding work.' : 'Record questions and their answers.'}
-    action={<button className="button secondary" disabled={Boolean(pending)} onClick={() => { setItem(undefined); setOpen(true) }}><Plus size={17} />{kind === 'task' ? 'Add task' : 'Add clarification'}</button>}>
+    action={<IconAction icon={Plus} label={`Add ${kind}`} disabled={Boolean(pending)} onClick={() => { setItem(undefined); setOpen(true) }} />}>
     {all.length ? <div className="record-list">{[...all].reverse().map((record) => <article className="record" key={record.id}>
       <div className="item-head"><div><h3>{record.title}</h3><p className="meta">{record.owner || 'Unassigned'}{record.due_date && ` · Due ${date(record.due_date)}`}</p></div><Badge value={record.status} /></div>
       {record.requirement_id && <p className="meta">Linked requirement · {requirementName(record.requirement_id)}</p>}
       {record.answer && <p className="source-text">{record.answer}</p>}{record.notes && <p className="muted preserved">{record.notes}</p>}
-      <button className="button secondary small" disabled={Boolean(pending)} onClick={() => { setItem(record); setOpen(true) }}>Edit {kind}</button>
+      <IconAction icon={Pencil} label={`Edit ${kind}`} disabled={Boolean(pending)} onClick={() => { setItem(record); setOpen(true) }} />
     </article>)}</div> : <Empty title={`No ${kind === 'task' ? 'tasks' : 'clarifications'} yet`} icon={<ClipboardList size={23} />} />}
     {open && <Dialog title={`${item ? 'Edit' : 'Add'} ${kind}`} onClose={() => setOpen(false)}><Form submit={`Save ${kind}`} fields={[
       { name: 'title', label: kind === 'task' ? 'Task title' : 'Clarification question', value: item?.title, required: true, maxLength: 300, wide: true },
@@ -57,7 +57,7 @@ export function ReviewPage() {
         {validation.checks.map((check, index) => <tr key={index}><td>{human(check.code.toLowerCase())}</td><td>{detail(check.detail)}</td><td><Badge value={check.status} /></td></tr>)}
       </tbody></table></div>
     </Panel>
-    <Panel title="Specialist approvals" subtitle="Pilot approval records for SME, finance, legal, security and executive review." action={<button className="button secondary" disabled={Boolean(pending)} onClick={() => setDialog('approval')}><ShieldCheck size={17} />Record decision</button>}>
+    <Panel title="Specialist approvals" subtitle="Pilot approval records for SME, finance, legal, security and executive review." action={<IconAction icon={ShieldCheck} label="Record decision" disabled={Boolean(pending)} onClick={() => setDialog('approval')} />}>
       <div className="approval-grid">{roles.map((role) => {
         const current = approvals.find((item) => item.role === role && item.current)
         return <div className="approval" key={role}><strong>{human(role)}</strong><Badge value={current?.decision ?? 'pending'} />{current && <small>{current.reviewer}</small>}</div>
@@ -69,10 +69,10 @@ export function ReviewPage() {
     <Panel title="Pilot exports" subtitle={validation.production_release_supported ? 'Download workspace files in the format you need.' : 'Exports are pilot drafts for internal review. Submission happens outside this application.'}>
       <div className="export-grid">{formats.map(({ ext, name, type }) => <button key={ext} className="export-button" disabled={Boolean(pending)} onClick={() => void run(`Preparing ${type} export…`, () => download(`${base}/export/${ext}`, `pilot-${workspace.id}.${ext}`), undefined, `${type} export downloaded.`)}><Download size={18} /><span><strong>{name}</strong><small>{type}</small></span></button>)}</div>
     </Panel>
-    <Panel title="External submissions" subtitle="Record a receipt once the bid has been submitted through its official channel." action={<button className="button secondary" disabled={Boolean(pending)} onClick={() => setDialog('submission')}><Plus size={17} />Record submission</button>}>
+    <Panel title="External submissions" subtitle="Record a receipt once the bid has been submitted through its official channel." action={<IconAction icon={Plus} label="Record submission" disabled={Boolean(pending)} onClick={() => setDialog('submission')} />}>
       {submissions.length ? <div className="record-list">{[...submissions].reverse().map((item) => <article key={item.id} className="record"><h3>{item.method} · {item.version}</h3><p className="meta">Submitted {dateTime(item.submitted_at)}</p><p>{item.confirmation}</p></article>)}</div> : <NoRecords title="No submission receipts" />}
     </Panel>
-    <Panel title="Bid outcomes" subtitle="Capture the customer decision, feedback and lessons learned." action={<button className="button secondary" disabled={Boolean(pending)} onClick={() => setDialog('outcome')}><Plus size={17} />Record outcome</button>}>
+    <Panel title="Bid outcomes" subtitle="Capture the customer decision, feedback and lessons learned." action={<IconAction icon={Plus} label="Record outcome" disabled={Boolean(pending)} onClick={() => setDialog('outcome')} />}>
       {outcomes.length ? <div className="record-list">{[...outcomes].reverse().map((item) => <article key={item.id} className="record"><div className="item-head"><span className="meta">{dateTime(item.updated_at)}</span><Badge value={item.outcome} /></div>{item.feedback && <p className="preserved">{item.feedback}</p>}{item.lessons && <p className="source-text">{item.lessons}</p>}</article>)}</div> : <NoRecords title="No outcomes recorded" />}
     </Panel>
     {dialog === 'approval' && <Dialog title="Record specialist decision" onClose={close}><Form submit="Save decision" fields={[

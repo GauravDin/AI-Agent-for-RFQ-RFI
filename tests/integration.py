@@ -17,8 +17,8 @@ def main():
     token = os.getenv('RFP_TEST_API_TOKEN') or subprocess.check_output(
         ['cmd.exe', '/d', '/c', 'start.bat', '-ShowApiToken'], text=True
     ).strip()
-    direct_url = 'http://127.0.0.1:8000'
-    frontend_url = 'http://127.0.0.1:5173'
+    direct_url = os.getenv('RFP_TEST_API_URL', 'http://127.0.0.1:8000')
+    frontend_url = os.getenv('RFP_TEST_URL', 'http://127.0.0.1:5173')
     browser_headers = {'X-RFP-Client': 'local-workspace'}
     with (
         httpx.Client(base_url=direct_url, trust_env=False, timeout=20) as direct,

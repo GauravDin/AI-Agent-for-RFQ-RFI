@@ -211,6 +211,33 @@ function Process-Record([System.Diagnostics.Process]$Process) {
     return @{ id = $Process.Id; started = [string]($Process.StartTime.ToUniversalTime().Ticks) }
 }
 
+function Get-BackendFingerprint {
+    $files = Get-ChildItem -LiteralPath $backend -File | Where-Object {
+        ($_.Extension -eq '.py' -and $_.Name -notlike 'test_*') -or $_.Name -in @('pyproject.toml', 'uv.lock')
+    } | Sort-Object Name
+    Get-Fingerprint (($files | ForEach-Object { "$($_.Name) $(Get-ContentHash $_.FullName)" }) -join "`n")
+}
+
+function Confirm-BackendIdle([hashtable]$Authorization) {
+    $payload = Read-Local "$backendUrl/health"
+    if ($null -eq $payload) { throw 'The running backend did not report its status.' }
+    $status = ConvertFrom-Json -InputObject $payload
+    if ($status.PSObject.Properties['model_busy']) {
+        if ($status.model_busy) { throw 'The backend update is waiting for a model operation to finish. Run start.bat again when it finishes.' }
+        return
+    }
+    # Older backends can report in-flight extraction through the persisted runs API.
+    $payload = Read-Local "$backendUrl/api/workspaces" $Authorization
+    if ($null -eq $payload) { throw 'The running backend did not report its workspaces.' }
+    foreach ($workspace in (ConvertFrom-Json -InputObject $payload)) {
+        $payload = Read-Local "$backendUrl/api/workspaces/$($workspace.id)/runs" $Authorization
+        if ($null -eq $payload) { throw 'The running backend did not report its extraction runs.' }
+        if ((ConvertFrom-Json -InputObject $payload) | Where-Object { $_ -and $_.status -in @('queued', 'running') }) {
+            throw 'The backend update is waiting for an extraction to finish. Run start.bat again when it finishes.'
+        }
+    }
+}
+
 function Resolve-DataDirectory {
     if ($env:RFP_DATA_DIR) {
         if ([IO.Path]::IsPathRooted($env:RFP_DATA_DIR)) { return [IO.Path]::GetFullPath($env:RFP_DATA_DIR) }
@@ -232,9 +259,9 @@ function Model-Tag([string]$Name, [string]$Default) {
     return $Name
 }
 
-function Confirm-Models($Tags, [string]$GenerationModel) {
+function Confirm-Models($Tags, [string[]]$Models) {
     $names = @($Tags.models | ForEach-Object { $_.name })
-    foreach ($name in (@($GenerationModel, $env:RFP_EMBED) | Select-Object -Unique)) {
+    foreach ($name in ($Models | Select-Object -Unique)) {
         if ($names -notcontains $name) {
             Write-Status "Downloading Ollama model $name. This can take several minutes."
             Invoke-Logged $ollama @('pull', $name) $root "ollama-pull-$($name -replace '[^a-zA-Z0-9_-]', '-')"
@@ -361,6 +388,13 @@ try {
         if ($endpoint.Process -and -not $listeners.Count) { throw "A previous service for port $($endpoint.Port) is still running without listening. Close PID $($endpoint.Process.Id) and run start.bat again." }
     }
     if (($backendProcess -or $frontendProcess) -and $saved.configuration -ne $configuration) { throw 'The running services use different settings. Close the existing Bid Workspace services before changing configuration.' }
+    $backendFingerprint = Get-BackendFingerprint
+    $env:RFP_API_TOKEN = Get-ApiToken
+    $authorization = @{ Authorization = "Bearer $env:RFP_API_TOKEN" }
+    $restartBackend = $backendProcess -and (-not $saved.PSObject.Properties['backend_code'] -or $saved.backend_code -ne $backendFingerprint)
+    if ($backendProcess) {
+        if ($null -eq (Read-Local "$backendUrl/api/workspaces" $authorization)) { throw 'The running backend rejected the launcher credential or is unhealthy. Close it and run start.bat again.' }
+    }
 
     $ollamaPaths = @("$env:LOCALAPPDATA\Programs\Ollama\ollama.exe", "$env:ProgramFiles\Ollama\ollama.exe")
     $ollama = Get-Program 'ollama.exe' $ollamaPaths
@@ -381,14 +415,20 @@ try {
         $tags = Read-Tags
         if (-not $tags) { throw 'Ollama responded and then became unavailable. Check its logs and retry.' }
     } else { Write-Status 'Reusing the running Ollama service.' }
-    if (-not $backendProcess) { Configure-Ocr; $python = Prepare-Backend }
+    if (-not $backendProcess -or $restartBackend) { Configure-Ocr; $python = Prepare-Backend }
     if (-not $frontendProcess) { $node = Prepare-Frontend }
-    $env:RFP_API_TOKEN = Get-ApiToken
-    $authorization = @{ Authorization = "Bearer $env:RFP_API_TOKEN" }
     $client = @{ 'X-RFP-Client' = 'local-workspace' }
+    if ($restartBackend) {
+        Confirm-BackendIdle $authorization
+        if (-not (Confirm-Port 8000 $backendProcess)) { throw 'The backend port changed owners during startup.' }
+        Write-Status 'Updating the running backend to match the workspace code.'
+        & "$env:SystemRoot\System32\taskkill.exe" /PID $backendProcess.Id /T /F | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'The outdated backend could not be stopped.' }
+        Wait-Ready 'Backend port' { -not @(Listen-Info 8000).Count } $null 15
+        $backendProcess = $null
+    }
     $warmModel = -not $backendProcess
     if ($backendProcess) {
-        if ($null -eq (Read-Local "$backendUrl/api/workspaces" $authorization)) { throw 'The running backend rejected the launcher credential or is unhealthy. Close it and run start.bat again.' }
         Write-Status 'Reusing the running backend.'
     } else {
         Write-Status 'Starting the backend.'
@@ -398,11 +438,14 @@ try {
         if (-not (Confirm-Port 8000 $backendProcess)) { throw 'The backend port is not owned by the launched process.' }
     }
     $health = ConvertFrom-Json -InputObject (Read-Local "$backendUrl/health")
-    $activeModel = Model-Tag $health.model 'qwen3.5:4b'
+    $activeEmbedding = Model-Tag $health.embedding $env:RFP_EMBED
+    $activeModel = $null
+    if ($health.provider -ne 'claude') { $activeModel = Model-Tag $health.model 'qwen3.5:4b' }
     $tags = Read-Tags
     if (-not $tags) { throw 'Ollama stopped before models could be verified.' }
-    Confirm-Models $tags $activeModel
-    if ($warmModel -and $env:RFP_WARMUP -ne '0') {
+    $startupModels = @($activeModel, $activeEmbedding) | Where-Object { $_ }
+    Confirm-Models $tags $startupModels
+    if ($activeModel -and $warmModel -and $env:RFP_WARMUP -ne '0') {
         Write-Status "Warming $activeModel in Ollama."
         $env:RFP_START_ACTIVE_MODEL = $activeModel
         Invoke-Logged $python @('-c', '"import os; from ai import Ollama; model=Ollama(os.environ.get(''RFP_START_ACTIVE_MODEL'')); model.warm(); model.close()"') $backend 'ollama-warmup'
@@ -415,7 +458,7 @@ try {
     }
     Wait-Ready 'Frontend and API proxy' { ($null -ne (Read-Local $frontendUrl)) -and ($null -ne (Read-Local "$frontendUrl/api/workspaces" $client)) } $frontendProcess
     if (-not (Confirm-Port 5173 $frontendProcess)) { throw 'The frontend port is not owned by the launched process.' }
-    Save-Text $stateFile (ConvertTo-Json -Compress @{ configuration = $configuration; backend = (Process-Record $backendProcess); frontend = (Process-Record $frontendProcess) })
+    Save-Text $stateFile (ConvertTo-Json -Compress @{ configuration = $configuration; backend_code = $backendFingerprint; backend = (Process-Record $backendProcess); frontend = (Process-Record $frontendProcess) })
     $created.Clear()
 
     Write-Status 'Bid Workspace is ready.'

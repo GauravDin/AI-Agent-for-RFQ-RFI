@@ -83,6 +83,66 @@
         ]
       }
     },
+    "/api/ai/config/claude": {
+      "post": {
+        "summary": "Use Claude",
+        "operationId": "use_claude_api_ai_config_claude_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ClaudeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "LocalApiToken": []
+          }
+        ]
+      },
+      "delete": {
+        "summary": "Remove Claude",
+        "operationId": "remove_claude_api_ai_config_claude_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "LocalApiToken": []
+          }
+        ]
+      }
+    },
     "/api/workspaces": {
       "get": {
         "summary": "Workspaces",
@@ -314,6 +374,47 @@
         }
       }
     },
+    "/api/workspaces/trash": {
+      "delete": {
+        "summary": "Permanently delete all workspaces in Trash",
+        "operationId": "empty_trash_api_workspaces_trash_delete",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/EmptyTrash"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "LocalApiToken": []
+          }
+        ]
+      }
+    },
     "/api/workspaces/{w}/restore": {
       "post": {
         "summary": "Restore Workspace",
@@ -440,6 +541,126 @@
             "schema": {
               "type": "string",
               "title": "W"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{w}/documents/{d}": {
+      "patch": {
+        "summary": "Edit a bid or addendum filename and role",
+        "operationId": "update_document_api_workspaces__w__documents__d__patch",
+        "security": [
+          {
+            "LocalApiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "w",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "W"
+            }
+          },
+          {
+            "name": "d",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "D"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DocumentUpdate"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "summary": "Delete a bid or addendum and its source records",
+        "operationId": "delete_document_api_workspaces__w__documents__d__delete",
+        "security": [
+          {
+            "LocalApiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "w",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "W"
+            }
+          },
+          {
+            "name": "d",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "D"
+            }
+          },
+          {
+            "name": "expected_revision",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Expected Revision"
             }
           }
         ],
@@ -1181,6 +1402,57 @@
             }
           }
         },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/workspaces/{w}/requirements/{r}/explain": {
+      "post": {
+        "summary": "Generate a source-checked plain-language explanation",
+        "operationId": "explain_api_workspaces__w__requirements__r__explain_post",
+        "security": [
+          {
+            "LocalApiToken": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "w",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "W"
+            }
+          },
+          {
+            "name": "r",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "R"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
@@ -2400,6 +2672,74 @@
         ],
         "title": "Citation"
       },
+      "ClaudeRequest": {
+        "properties": {
+          "model": {
+            "type": "string",
+            "enum": [
+              "claude-opus-5-5",
+              "claude-sonnet-5-5"
+            ],
+            "title": "Model"
+          },
+          "api_key": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "password",
+                "writeOnly": true
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Api Key"
+          },
+          "consent": {
+            "type": "boolean",
+            "const": true,
+            "title": "Consent"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "model",
+          "consent"
+        ],
+        "title": "ClaudeRequest"
+      },
+      "DocumentUpdate": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "bid",
+              "addendum"
+            ],
+            "title": "Role"
+          },
+          "expected_revision": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Expected Revision"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "role",
+          "expected_revision"
+        ],
+        "title": "DocumentUpdate"
+      },
       "DraftReview": {
         "properties": {
           "expected_revision": {
@@ -2436,6 +2776,24 @@
           "rationale"
         ],
         "title": "DraftReview"
+      },
+      "EmptyTrash": {
+        "properties": {
+          "expected_revisions": {
+            "additionalProperties": {
+              "type": "integer",
+              "minimum": 1.0
+            },
+            "type": "object",
+            "title": "Expected Revisions"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "expected_revisions"
+        ],
+        "title": "EmptyTrash"
       },
       "ExtractRequest": {
         "properties": {
@@ -2631,6 +2989,15 @@
             "maxLength": 120,
             "minLength": 1,
             "title": "Model"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "generation",
+              "embedding"
+            ],
+            "title": "Kind",
+            "default": "generation"
           }
         },
         "additionalProperties": false,
@@ -2738,6 +3105,36 @@
               }
             ],
             "title": "Statement"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "requirement",
+                  "deadline",
+                  "evaluation",
+                  "deliverable",
+                  "contract",
+                  "pricing",
+                  "submission",
+                  "form",
+                  "scope",
+                  "document_metadata",
+                  "clarification",
+                  "objective",
+                  "specification",
+                  "assumption",
+                  "exclusion",
+                  "risk",
+                  "constraint"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Type"
           },
           "category": {
             "anyOf": [

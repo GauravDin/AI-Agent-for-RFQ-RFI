@@ -5,31 +5,41 @@ export type Workspace = {
   region: string; currency: string; confidentiality: string; due_date: string; status: string; created_at: string;
   revision?: number; updated_at?: string; deleted_at?: string | null
 }
-export type Health = { status: string; model: string; embedding: string; formats: string[] }
-export type AIConfig = { active_model: string; embedding_model: string; error: string | null;
-  operation: { model: string; state: string; detail?: string; completed?: number | null; total?: number | null } | null;
-  models: { name: string; label: string; weight_gb: number | null; installed: boolean; active: boolean;
-    resident: boolean; bytes_in_vram: number | null; resident_size: number | null }[] }
+export type Health = { status: string; model: string; provider?: 'ollama' | 'claude'; embedding: string; formats: string[];
+  parser_version?: string; extraction_plan_version?: number }
+export type LocalModel = { name: string; label: string; weight_gb: number | null; installed: boolean; active: boolean;
+  resident: boolean; offload?: boolean; bytes_in_vram: number | null; resident_size: number | null }
+export type AIConfig = { active_model: string; active_provider: 'ollama' | 'claude'; embedding_model: string; error: string | null;
+  operation: { model: string; kind?: string; state: string; detail?: string; completed?: number | null; total?: number | null } | null;
+  models: LocalModel[]; embedding_models: LocalModel[];
+  claude: { key_saved: boolean; models: { name: string; label: string; active: boolean }[] } }
 export type Document = { id: string; name: string; role: 'bid' | 'knowledge' | 'addendum'; active: boolean;
   approved: boolean; owner?: string; rationale?: string; expires_at?: string | null; superseded_by?: string;
   size: number; sha256: string; parse_status: string; warnings: string[]; block_count: number; extraction_status: string; created_at: string;
-  parser_version?: string; source_revision?: number }
+  parser_version?: string; source_revision?: number; revision?: number }
 export type Block = { id: string; document_id: string; locator: string; text: string; kind: string;
   method: string; context: string; meta: Record<string, unknown>; retrieval_score?: number }
-export type Citation = Pick<Block, 'document_id' | 'locator' | 'method'> & { block_id: string; quote: string }
+export type Citation = Pick<Block, 'document_id' | 'locator' | 'method'> & { block_id: string; quote: string; original_quote?: string; start?: number; end?: number }
 export type Requirement = { id: string; document_id: string; type: string; category: string; statement: string;
+  checklist_text?: string | null; checklist_status?: 'actionable' | 'needs_review' | 'contextual'; source_segment?: string; source_actor?: string;
+  normalized_requirement?: string; normalization_status?: 'normalized' | 'source_text'; consolidated_into?: string;
+  compliance_explanation?: { text: string; note?: string; model: string; prompt_version: string } | null;
+  human_edited_statement?: boolean;
+  contextual_interpretation?: { section?: string; stakeholder?: string; note?: string; unresolved_references?: string[] };
   mandatory: string; priority: string; evidence: Citation[]; active: boolean; review: string; revision: number;
   disposition: string; owner: string; response: string; rationale: string; ambiguity?: string; uncertainty?: string; model?: string | null;
   source_context?: string; verification_flags?: string[]; evidence_verification?: string; possible_duplicate_of?: string }
 export type Run = { id: string; document_id: string; model: string; digest?: string; prompt_version: string;
+  plan_version?: number | null; source_text_fallbacks?: string[];
   status: string; second_pass: boolean; batch_count: number; processed_batches?: number; created_requirements?: number;
+  activity_stages?: string[];
   failed_batches: { batch: number | string; block_ids: string[]; reason: string; stage?: string; code?: string }[];
   rejected: { batch: number | string; statement: string; reason: string }[]; updated_at: string;
   source_blocks?: number; accounted_blocks?: number; source_segments?: number; accounted_segments?: number; phase?: string;
-  needs_review?: { block_id: string; locator: string; reason: string }[]; resumes?: number;
+  needs_review?: { segment?: string; block_id: string; locator: string; reason: string }[]; resumes?: number;
   suppressed_duplicates?: number; possible_duplicates?: number;
   visual_review?: { locator: string; index: number; state: string; review: boolean; regions: string[]; layout?: string; reason?: string }[] }
-export type Coverage = { block_id: string; locator: string; segment: string; status: string; hint: string }
+export type Coverage = { block_id: string; locator: string; segment: string; status: string; hint: string; reason?: string }
 export type Issue = { id: string; kind: string; description: string; question: string; requirement_ids: string[];
   review: string; evidence: Citation[]; model?: string; review_rationale?: string; requirement_revisions?: Record<string, number> }
 export type Draft = { id: string; requirement_id: string; requirement_revision: number; revision: number;

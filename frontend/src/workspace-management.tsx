@@ -1,4 +1,4 @@
-import { send, type Workspace } from './api'
+import { ApiError, send, type Workspace } from './api'
 import { Dialog, Form, useActions } from './ui'
 
 export function WorkspaceForm({ workspace, close, saved }: {
@@ -46,6 +46,32 @@ export function DeleteWorkspaceDialog({ workspace, close, deleted }: {
       <button className="button danger" disabled={Boolean(pending)} onClick={() => void run('Moving workspace to Trash…',
         () => send(`/api/workspaces/${workspace.id}?expected_revision=${workspace.revision ?? 1}`, undefined, 'DELETE'),
         deleted, 'Workspace moved to Trash.')}>Move to Trash</button>
+    </div>
+  </Dialog>
+}
+
+export function EmptyTrashDialog({ workspaces, close, refresh }: {
+  workspaces: Workspace[]; close: () => void; refresh: () => Promise<void>
+}) {
+  const { run, pending, clear } = useActions()
+  const count = workspaces.length
+  const expected_revisions = Object.fromEntries(workspaces.map((item) => [item.id, item.revision ?? 1]))
+  return <Dialog title="Empty Workspace Trash" onClose={close}>
+    <p>Permanently delete {count} {count === 1 ? 'workspace' : 'workspaces'} from Trash?</p>
+    <p className="muted">Their documents, requirements, and audit history will be permanently removed.</p>
+    <div className="form-actions workspace-actions">
+      <button className="button secondary" disabled={Boolean(pending)} onClick={() => { clear(); close() }}>Cancel</button>
+      <button className="button danger" disabled={Boolean(pending)} onClick={() => void run('Emptying Workspace Trash…', async () => {
+        try {
+          return await send<{ deleted_count: number }>('/api/workspaces/trash', { expected_revisions }, 'DELETE')
+        } catch (error) {
+          if (error instanceof ApiError && error.status === 409) {
+            await refresh()
+            close()
+          }
+          throw error
+        }
+      }, async () => { close(); await refresh() }, ({ deleted_count }) => `${deleted_count} ${deleted_count === 1 ? 'workspace' : 'workspaces'} permanently deleted.`)}>Delete all permanently</button>
     </div>
   </Dialog>
 }

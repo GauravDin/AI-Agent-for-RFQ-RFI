@@ -2,16 +2,18 @@
 
 ## Bid Workspace (AI Agent for RFQ / RFI)
 
-Bid Workspace is a Windows application for inbound RFP, RFQ and RFI review. It uses a FastAPI, SQLite and Ollama backend with a React + Vite frontend covering document intake, cited requirement review, approved knowledge, response drafts, addenda, tasks, clarifications, validation, approvals, exports and audit history.
+Bid Workspace is a Windows application for inbound RFP, RFQ and RFI review. It uses a React + Vite frontend and a FastAPI backend with SQLite, local Ollama models, and optional Anthropic Claude generation. It covers document intake, cited requirement review, approved knowledge, response drafts, addenda, tasks, clarifications, validation, approvals, exports and audit history.
 
 ---
 
 ## Repository Structure
 
 - `start.bat` / `scripts/start.ps1` — one-click Windows launcher that checks/installs prerequisites, creates the Python virtual environment, installs dependencies, pulls Ollama models, and starts both services.
-- `backend/` — FastAPI API, document parsers (PDF/DOCX/XLSX/PPTX/OCR/EML/ZIP), SQLite store, and Ollama extraction/drafting pipeline (see [backend/README.md](backend/README.md)).
+- `backend/` — FastAPI API, document parsers (PDF/DOCX/XLSX/PPTX/OCR/EML/ZIP), SQLite store, and model pipeline. `backend/tests/` contains the pytest suite. See the [backend guide](backend/README.md).
 - `frontend/` — React + TypeScript + Vite web application (`http://127.0.0.1:5173`).
-- `tests/` — integration, browser, and benchmark scripts.
+- `tests/` — HTTP integration and browser checks against a running app.
+- `evaluation/` — extraction audits, benchmarks, and sample reports. Evaluation scripts are under `evaluation/tools/`.
+- `.runtime/` — local launcher state, service logs, verification outputs, and retained benchmark evidence. The default workspace database is under `backend/data/`.
 
 ---
 
@@ -43,7 +45,7 @@ Or double-click `start.bat`.
 
 The launcher checks for compatible Python, Node.js, Ollama and Tesseract, and uses Windows Package Manager to install missing programs. Windows may ask for installer approval.
 
-The default generation and embedding models are `qwen3.5:4b` and `qwen3-embedding:4b`. They need about 6 GB of model storage together. Startup warms the generation model when it launches the backend. Later starts reuse installed dependencies, available models and healthy services.
+The default generation and embedding models are `qwen3.5:4b` and `qwen3-embedding:4b`. They need about 6 GB of model storage together. Startup warms the generation model when it launches the backend. Later starts reuse installed dependencies and available models. If the backend code has changed, the launcher refreshes its running backend after model operations finish.
 
 ### Service Addresses
 
@@ -124,11 +126,11 @@ Open [http://127.0.0.1:5173](http://127.0.0.1:5173) in your browser.
 
 ### Ollama Models
 
-In **AI Configuration → Ollama**, choose **Use** beside a model. The backend downloads missing weights, warms the model, and saves the selection for this database.
+In **AI Configuration → Ollama**, choose **Use** beside a generation model such as `gemma4:12b` or a local embedding model such as `qwen3-embedding:0.6b`. The backend downloads missing weights, checks that the model loads, and saves each selection separately. Gemma 4 12B can offload to CPU on an 8 GB GPU. After changing the embedding model, use **Index approved sources** in each workspace’s Knowledge section to refresh vectors.
 
-Extraction, issue analysis and drafting use the same active generation model. The embedding model continues to serve knowledge search.
+### Cloud Models
 
-The **Cloud Models** tab shows this installation’s local-only policy.
+In **AI Configuration → Cloud Models**, paste an Anthropic API key, acknowledge the data and billing notice, then select **Use** beside Claude Opus 5.5 or Claude Sonnet 5.5. The backend validates model access before activation and encrypts the key for the current Windows user. The active generation model handles extraction, issue analysis, and drafts. Claude receives selected excerpts and, when visual review runs, selected page images. Document parsing and embeddings stay local. Select an Ollama generation model to switch back, or choose **Remove Claude key** to disconnect Claude and restore the previous local selection.
 
 ### Extraction and Model Settings
 
@@ -219,7 +221,7 @@ backend\.venv\Scripts\python.exe -m pip install pytest
 $env:TESSERACT_CMD = 'C:\Program Files\Tesseract-OCR\tesseract.exe'
 $env:RFP_DATA_DIR = Join-Path $PWD '.runtime/test-data'
 
-backend\.venv\Scripts\python.exe -m pytest -q backend
+backend\.venv\Scripts\python.exe -m pytest -q backend\tests
 
 npm.cmd --prefix frontend run build
 
@@ -232,8 +234,4 @@ npm.cmd install --prefix .runtime/browser-test --no-audit --no-fund playwright-c
 node tests\browser.mjs
 ```
 
-The browser test uses installed Microsoft Edge and the configured local models.
-
-Set `RFP_TEST_BROWSER=chrome` to use installed Google Chrome.
-
-See [backend/README.md](backend/README.md) for parser coverage, model evaluation and pilot limitations.
+The browser test uses installed Microsoft Edge and the configured local models. Set `RFP_TEST_BROWSER=chrome` to use installed Google Chrome. Screenshots are saved under `.runtime/browser-test/artifacts/`. For a separate running instance, set `RFP_TEST_URL` to its frontend URL and `RFP_TEST_API_URL` to its backend URL. See the [backend guide](backend/README.md) for parser coverage, evaluation, and pilot limitations.

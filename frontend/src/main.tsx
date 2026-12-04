@@ -1,20 +1,20 @@
 import { StrictMode, useCallback, useEffect, useState, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { BookOpen, Boxes, BriefcaseBusiness, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Cpu, FilePenLine, Files, FolderOpen, History, LayoutDashboard, Menu, Pencil, Plus, RefreshCw, Search, ShieldCheck, SquareTerminal, Trash2, X } from 'lucide-react'
+import { BookOpen, Boxes, BriefcaseBusiness, CheckCircle2, ChevronLeft, ChevronRight, ClipboardCheck, ClipboardList, Cpu, FilePenLine, Files, FolderOpen, History, LayoutDashboard, Menu, Pencil, Plus, RefreshCw, RotateCcw, Search, ShieldCheck, SquareTerminal, Trash2, X } from 'lucide-react'
 import { get, sections, send, type Health, type Section, type Workspace } from './api'
 import { CompliancePage, ResponsesPage } from './compliance'
 import { ConfigurationPage } from './configuration'
 import { DocumentsPage, KnowledgePage } from './documents'
 import { AuditPage, ReviewPage, WorkPage } from './review'
-import { ActionNotice, Actions, Badge, Empty, ErrorPanel, Loading, Panel, date, useActions, useLoad } from './ui'
+import { ActionNotice, Actions, Badge, Empty, ErrorPanel, IconAction, Loading, Panel, date, useActions, useLoad } from './ui'
 import { WorkspaceProvider, loadWorkspace, useWorkspace } from './workspace'
-import { DeleteWorkspaceDialog, WorkspaceForm } from './workspace-management'
+import { DeleteWorkspaceDialog, EmptyTrashDialog, WorkspaceForm } from './workspace-management'
 import './styles.css'
 
 const navigation = {
   overview: { title: 'Overview', icon: LayoutDashboard, intro: 'Workspace details and bid progress.' },
   documents: { title: 'Documents', icon: Files, intro: 'Manage source files, extraction and version changes.' },
-  compliance: { title: 'Compliance', icon: ClipboardCheck, intro: 'Verify requirements, decisions and cited source material.' },
+  compliance: { title: 'Compliance', icon: ClipboardCheck, intro: 'Read requirements in plain language and record compliance decisions.' },
   knowledge: { title: 'Knowledge', icon: BookOpen, intro: 'Manage the approved sources that support AI responses.' },
   responses: { title: 'Responses', icon: FilePenLine, intro: 'Draft evidence-backed responses and review each claim.' },
   work: { title: 'Tasks & clarifications', icon: ClipboardList, intro: 'Assign follow-up work and capture answers.' },
@@ -49,7 +49,7 @@ function Shell({ id, workspace, section, health, connection, children, configura
         <div className="breadcrumbs"><button className="icon-button menu-button" aria-label="Open navigation" aria-expanded={mobile} onClick={() => setMobile(true)}><Menu size={22} /></button>
           {id ? <><a href="#/">Workspaces</a><ChevronRight size={15} /><span>{workspace?.title ?? 'Workspace'}</span></> : configuration ? <><Cpu size={17} /><span>AI Configuration</span></> : <><BriefcaseBusiness size={17} /><span>Workspaces</span></>}
         </div>
-        <span className={`connection ${connection}`} title={health ? `Ollama models: ${health.model}, ${health.embedding}` : undefined}><span />{connection === 'online' ? 'Local API connected' : connection === 'connecting' ? 'Connecting to local API…' : 'Local API offline'}</span>
+        <span className={`connection ${connection}`} title={health ? `Generation ${health.model} · Embeddings ${health.embedding}` : undefined}><span />{connection === 'online' ? 'Local API connected' : connection === 'connecting' ? 'Connecting to local API…' : 'Local API offline'}</span>
       </header>
       <main id="main-content" tabIndex={-1} className="content" aria-busy={Boolean(pending)}>{children}</main>
     </div>
@@ -73,15 +73,17 @@ function WorkspacesPage({ health, section, refreshHealth, trash }: { health?: He
   const [create, setCreate] = useState(false)
   const [edit, setEdit] = useState<Workspace>()
   const [remove, setRemove] = useState<Workspace>()
+  const [emptyTrash, setEmptyTrash] = useState<Workspace[]>()
   const { run, pending, clear } = useActions()
   const result = useLoad(trash ? trashLoad : indexLoad)
   const all = result.value ?? []
   const shown = all.filter((item) => [item.title, item.customer, item.event_type, item.owner].some((text) => text?.toLowerCase().includes(query.trim().toLowerCase())))
   const busy = result.busy || Boolean(result.error) || Boolean(pending)
-  const createButton = <button className="button primary" disabled={busy} onClick={() => setCreate(true)}><Plus size={18} /> New workspace</button>
+  const createButton = <IconAction icon={Plus} label="New workspace" tone="primary" disabled={busy} onClick={() => setCreate(true)} />
   return <Shell section={section} health={health} connection={result.error ? 'offline' : result.value ? 'online' : 'connecting'}>
-    <Heading title={trash ? 'Workspace Trash' : 'Workspaces'} intro={trash ? 'Restore deleted workspaces and their records.' : 'Manage inbound RFPs, RFQs and RFIs from intake through review.'}
-      action={<div className="workspace-actions">{trash ? <a className="button secondary" href="#/" onClick={clear}><ChevronLeft size={17} /> Active workspaces</a>
+    <Heading title={trash ? 'Workspace Trash' : 'Workspaces'} intro={trash ? 'Restore workspaces or permanently empty Trash.' : 'Manage inbound RFPs, RFQs and RFIs from intake through review.'}
+      action={<div className="workspace-actions">{trash ? <><a className="button secondary" href="#/" onClick={clear}><ChevronLeft size={17} /> Active workspaces</a>
+        <IconAction icon={Trash2} label="Empty Trash" tone="danger" disabled={busy || !all.length} onClick={() => setEmptyTrash(all)} /></>
         : <><a className="button secondary" href="#/trash" onClick={clear}><Trash2 size={17} /> Trash</a>{createButton}</>}</div>} />
     <ActionNotice />
     {result.error && <ErrorPanel error={result.error} retry={() => { result.reload(); refreshHealth() }} />}
@@ -95,11 +97,11 @@ function WorkspacesPage({ health, section, refreshHealth, trash }: { health?: He
           <tbody>{shown.map((item) => <tr key={item.id}>
             <td>{trash ? <strong>{item.title}</strong> : <a className="table-link" href={href(item.id)}>{item.title}</a>}<p className="meta">{item.customer || 'Customer unspecified'}</p></td>
             <td><Badge value={item.event_type} /></td><td>{item.owner || '—'}</td><td>{date(trash ? item.deleted_at : item.due_date)}</td><td><Badge value={item.status} /></td>
-            <td><div className="workspace-actions">{trash ? <button className="button secondary small" disabled={busy} aria-label={`Restore ${item.title}`} onClick={() => void run('Restoring workspace…',
-              () => send(`/api/workspaces/${item.id}/restore?expected_revision=${item.revision ?? 1}`), result.reload, 'Workspace restored.')}>Restore</button>
-              : <><a className="button secondary small" href={href(item.id)} aria-label={`Open ${item.title}`}>Open</a>
-                <button className="button secondary small" disabled={busy} aria-label={`Edit ${item.title}`} onClick={() => setEdit(item)}>Edit</button>
-                <button className="button secondary small" disabled={busy} aria-label={`Delete ${item.title}`} onClick={() => setRemove(item)}>Delete</button></>}</div></td>
+            <td><div className="workspace-actions">{trash ? <IconAction icon={RotateCcw} label={`Restore ${item.title}`} disabled={busy} onClick={() => void run('Restoring workspace…',
+              () => send(`/api/workspaces/${item.id}/restore?expected_revision=${item.revision ?? 1}`), result.reload, 'Workspace restored.')} />
+              : <><IconAction icon={FolderOpen} label={`Open ${item.title}`} href={href(item.id)} />
+                <IconAction icon={Pencil} label={`Edit ${item.title}`} disabled={busy} onClick={() => setEdit(item)} />
+                <IconAction icon={Trash2} label={`Delete ${item.title}`} disabled={busy} onClick={() => setRemove(item)} /></>}</div></td>
           </tr>)}</tbody>
         </table></div> : <Empty title={all.length ? 'No matching workspaces' : trash ? 'Trash is empty' : 'Create your first workspace'} icon={trash ? <Trash2 size={26} /> : <FolderOpen size={26} />}>
           {all.length ? 'Try a different title, customer or owner.' : trash ? undefined : <div className="empty-action">{createButton}</div>}
@@ -109,6 +111,7 @@ function WorkspacesPage({ health, section, refreshHealth, trash }: { health?: He
     {create && <WorkspaceForm close={() => setCreate(false)} saved={(workspace) => { setCreate(false); window.location.hash = href(workspace.id) }} />}
     {edit && <WorkspaceForm workspace={edit} close={() => setEdit(undefined)} saved={async () => { setEdit(undefined); await result.reload() }} />}
     {remove && <DeleteWorkspaceDialog workspace={remove} close={() => setRemove(undefined)} deleted={async () => { setRemove(undefined); await result.reload() }} />}
+    {emptyTrash && <EmptyTrashDialog workspaces={emptyTrash} close={() => setEmptyTrash(undefined)} refresh={result.reload} />}
   </Shell>
 }
 
@@ -129,8 +132,8 @@ function WorkspacePage({ id, section, health, refreshHealth }: { id: string; sec
     <Heading title={section === 'overview' && workspace ? workspace.title : navigation[section].title} intro={navigation[section].intro}
       action={workspace && <div className="workspace-actions">
         <button className="button secondary" onClick={reload} disabled={busy}><RefreshCw size={17} className={result.busy ? 'animate-spin' : ''} /> Refresh</button>
-        {section === 'overview' && <><button className="button secondary" onClick={() => setEditing(true)} disabled={busy}><Pencil size={17} /> Edit workspace</button>
-          <button className="button secondary" onClick={() => setRemoving(true)} disabled={busy}><Trash2 size={17} /> Delete workspace</button></>}
+        {section === 'overview' && <><IconAction icon={Pencil} label="Edit workspace" onClick={() => setEditing(true)} disabled={busy} />
+          <IconAction icon={Trash2} label="Delete workspace" onClick={() => setRemoving(true)} disabled={busy} /></>}
       </div>} />
     <ActionNotice />
     {result.error && <ErrorPanel error={result.error} retry={reload} />}
@@ -164,7 +167,7 @@ function Overview() {
         {[[ 'Event type', item.event_type ], ['Customer', item.customer], ['Owner', item.owner], ['Business unit', item.business_unit], ['Region', item.region], ['Currency', item.currency], ['Confidentiality', item.confidentiality], ['Due date', date(item.due_date)], ['Created', date(item.created_at)]].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value || '—'}</dd></div>)}
       </dl></Panel>
     </div>
-    {health && <Panel title="Local AI configuration"><dl className="metadata two"><div><dt>Generation model</dt><dd>{health.model}</dd></div><div><dt>Embedding model</dt><dd>{health.embedding}</dd></div></dl></Panel>}
+    {health && <Panel title="AI configuration"><dl className="metadata two"><div><dt>Generation model</dt><dd>{health.model}</dd></div><div><dt>Local embedding model</dt><dd>{health.embedding}</dd></div></dl></Panel>}
   </div>
 }
 
@@ -178,7 +181,7 @@ function App() {
   }, [])
   return <Actions key={current.id ?? (current.configuration ? 'configuration' : 'index')}>{current.configuration ?
     <Shell configuration section="overview" health={health.value} connection={health.error ? 'offline' : health.value ? 'online' : 'connecting'}>
-      <Heading title="AI Configuration" intro="Choose the local model for extraction, analysis and drafting." />
+      <Heading title="AI Configuration" intro="Choose a generation model and a local embedding model." />
       <ActionNotice /><ConfigurationPage refreshHealth={health.reload} />
     </Shell> : current.id
     ? <WorkspacePage id={current.id} section={current.section} health={health.error ? undefined : health.value} refreshHealth={health.reload} />

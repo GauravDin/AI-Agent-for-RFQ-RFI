@@ -1,5 +1,5 @@
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
-import { AlertCircle, CheckCircle2, ChevronDown, LoaderCircle, X } from 'lucide-react'
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type FormEvent, type MouseEventHandler, type ReactNode } from 'react'
+import { AlertCircle, CheckCircle2, ChevronDown, LoaderCircle, X, type LucideIcon } from 'lucide-react'
 
 export const human = (value: string) => value.replaceAll('_', ' ').replace(/^[a-z]/, (letter) => letter.toUpperCase())
 export const date = (value?: string | null) => {
@@ -15,6 +15,19 @@ export const localInput = (value?: string | null) => {
 }
 export const bytes = (value: number) => value >= 1048576 ? `${(value / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(value / 1024))} KB`
 export const message = (error: unknown) => error instanceof Error ? error.message : 'Something went wrong. Refresh and try again.'
+
+type IconActionProps = { label: string; icon: LucideIcon; tone?: 'primary' | 'secondary' | 'danger' } & (
+  { href: string; onClick?: MouseEventHandler<HTMLAnchorElement> } |
+  { href?: undefined; onClick: MouseEventHandler<HTMLButtonElement>; disabled?: boolean }
+)
+
+export function IconAction({ label, icon: Icon, tone = 'secondary', ...action }: IconActionProps) {
+  const attributes = { className: `button icon-action ${tone}`, title: label, 'aria-label': label }
+  const icon = <Icon size={17} aria-hidden="true" />
+  return action.href !== undefined
+    ? <a {...attributes} href={action.href} onClick={action.onClick}>{icon}</a>
+    : <button {...attributes} type="button" onClick={action.onClick} disabled={action.disabled}>{icon}</button>
+}
 
 export function Badge({ value }: { value: string }) {
   const positive = ['accepted', 'complete', 'parsed', 'approved', 'closed', 'reviewed', 'compliant', 'won', 'active', 'ready']

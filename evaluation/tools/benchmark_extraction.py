@@ -9,13 +9,21 @@ import tempfile
 import time
 from pathlib import Path
 
-sys.path.insert(0,str(Path(os.environ.get('RFP_BENCHMARK_BACKEND',Path(__file__).resolve().parents[1]/'backend')).resolve()))
+backend_path=Path(__file__).resolve().parents[2]/'backend'
+sys.path.insert(0,str(backend_path))
+from model_policy import is_retired_model
+sys.path.insert(0,str(Path(os.environ.get('RFP_BENCHMARK_BACKEND',backend_path)).resolve()))
 from dataclasses import asdict
 from ai import Ollama, ModelError, norm
 from parsers import PARSER_VERSION, parse
 from extraction_jobs import prepare, execute
 from store import Store
 from extraction_corpus import WAKEFIT, ESCALATION, REAL_FORMAT_PROBES, fixtures
+
+
+def available_model_argument(name):
+    if is_retired_model(name): raise argparse.ArgumentTypeError('Choose an Ollama model that is available in Bid Workspace.')
+    return name
 
 
 def annotation_packet(corpus):
@@ -55,7 +63,7 @@ def match_gold(expected,items):
     for item in items:
         if item['type'] in exclude:
             auxiliary.append(item['statement']); continue
-        text=item['statement'].casefold()
+        text=(item.get('normalized_requirement') or item.get('checklist_text') or item['statement']).casefold()
         matches=[label for label,patterns,_ in expected if all(any(option in text for option in p.split('|')) for p in patterns)]
         evaluated.append((item,matches))
     assigned={}
@@ -107,7 +115,9 @@ def score(name,expected,blocks,items,errors,rejections,metrics,elapsed,total,don
     return dict(file=name,elapsed_s=round(elapsed,3),segments=total,accounted=done,**match_gold(expected,items),
                 predictions=len(items),exact_citations=valid,errors=errors,rejections=rejections,
                 duplicate_statement_rows=len(keys)-len(set(keys)),**fidelity_score(items),
-                warnings=warnings,metrics=metrics,items=[{k:item[k] for k in ('statement','type','mandatory','evidence')} for item in items])
+                warnings=warnings,metrics=metrics,items=[{k:item[k] for k in ('statement','type','mandatory','evidence',
+                    'normalized_requirement','checklist_text','verification_flags','evidence_verification','source_actor',
+                    'contextual_interpretation','active','consolidated_into') if k in item} for item in items])
 
 
 def module(path,name):
@@ -138,7 +148,7 @@ def baseline(model,file,expected,modules,passes):
 def main():
     cli=argparse.ArgumentParser(); cli.add_argument('--wakefit',type=Path,required=True)
     cli.add_argument('--work',type=Path,required=True); cli.add_argument('--out',type=Path,required=True)
-    cli.add_argument('--models',nargs='+'); cli.add_argument('--recall',action='store_true'); cli.add_argument('--wakefit-only',action='store_true')
+    cli.add_argument('--models',nargs='+',type=available_model_argument); cli.add_argument('--recall',action='store_true'); cli.add_argument('--wakefit-only',action='store_true')
     cli.add_argument('--holdout',type=Path); cli.add_argument('--baseline-snapshot',type=Path)
     cli.add_argument('--real-sample-root',type=Path,help='Add the real Word, Excel and PowerPoint probes from the sample archive')
     cli.add_argument('--annotation-packet',action='store_true',help='Export parser evidence for blind review without calling models')

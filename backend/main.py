@@ -7,16 +7,18 @@ from pathlib import Path
 from typing import Annotated, Literal
 from contextlib import asynccontextmanager, contextmanager
 from fastapi import FastAPI, UploadFile, File, Form, HTTPException, Depends, Query
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, StreamingResponse, JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
-from pydantic import BaseModel, Field, ConfigDict, StringConstraints, field_validator
+from pydantic import BaseModel, Field, ConfigDict, SecretStr, StringConstraints, field_validator
 from starlette.concurrency import run_in_threadpool
 from parsers import parse, unpack, SUPPORTED, PARSER_VERSION
 from store import Store, Missing, Conflict, sha, uid, now
-from ai import Ollama, ModelError, PROMPT_VERSION, retrieve, draft, norm, Category, checked, Item, IssueList, source
+from ai import Ollama, ModelError, PROMPT_VERSION, retrieve, draft, norm, Category, FactType, checked, Item, IssueList, source
 from extraction_jobs import document_blocks, execute, prepare, public_run, recover, source_coverage
-from extraction import NON_OBLIGATIONS, historical_duplicate_flags
+from extraction import NON_OBLIGATIONS, PLAN_VERSION, checklist_status, explain_requirement, historical_duplicate_flags
 import model_config
 
 MAX_UPLOAD=100*1024**2
@@ -32,7 +34,9 @@ def acquired_model():
 
 @asynccontextmanager
 async def lifespan(app):
+    model_config.migrate_retired_selections(DB)
     recover(DB)
+    DB.clean_deleted_blobs()
     yield
 
 app=FastAPI(title='RFP/RFQ Phase 1 — Local Pilot',version='0.1.0',lifespan=lifespan)
@@ -50,9 +54,18 @@ async def missing_handler(request,e): return JSONResponse(status_code=404,conten
 async def conflict_handler(request,e): return JSONResponse(status_code=409,content={'detail':str(e)})
 @app.exception_handler(ModelError)
 async def model_handler(request,e): return JSONResponse(status_code=503,content={'detail':str(e),'code':e.code})
+@app.exception_handler(RequestValidationError)
+async def request_error(request,error):
+    if request.url.path.rstrip('/')=='/api/ai/config/claude':
+        return JSONResponse(status_code=422,content={'detail':'Choose a supported Claude model and enter a valid API key.'})
+    return await request_validation_exception_handler(request,error)
 
 @app.get('/health')
-def health(): return {'status':'ok','mode':'local_single_operator','model':model_config.selected(DB),'embedding':os.getenv('RFP_EMBED','qwen3-embedding:4b'),'formats':sorted(SUPPORTED|{'.zip'})}
+def health():
+    provider,model,local=model_config.generation(DB)
+    return {'status':'ok','mode':'local_single_operator','model':model,'provider':provider,'local_model':local,
+            'embedding':model_config.selected_embedding(DB),'formats':sorted(SUPPORTED|{'.zip'}),
+            'parser_version':PARSER_VERSION,'extraction_plan_version':PLAN_VERSION,'model_busy':LOCK.locked()}
 
 @app.get('/api',include_in_schema=False)
 def api_index(): return {'service':app.title,'version':app.version,'documentation':'/docs','workspaces':'/api/workspaces'}
@@ -77,6 +90,21 @@ class WorkspaceUpdate(Strict):
         if value is None: raise ValueError('Use an empty string to clear optional workspace details')
         return value
 
+class EmptyTrash(Strict):
+    expected_revisions:dict[str,Annotated[int,Field(ge=1)]]
+
+class DocumentUpdate(Strict):
+    name:Annotated[str,StringConstraints(strip_whitespace=True,min_length=1,max_length=255)]
+    role:Literal['bid','addendum']
+    expected_revision:int=Field(ge=1)
+
+    @field_validator('name')
+    @classmethod
+    def filename(cls,value):
+        if re.search(r'[<>:"/\\|?*\x00-\x1f]',value) or value in ('.','..'):
+            raise ValueError('Enter a filename without path separators or reserved characters')
+        return value
+
 class KnowledgeApproval(Strict):
     approved:bool
     owner:str=Field(min_length=1)
@@ -88,7 +116,13 @@ class ExtractRequest(Strict):
 class ParseRequest(Strict):
     ocr:bool=True
     tables:bool=True
-class ModelRequest(Strict): model:str=Field(min_length=1,max_length=120)
+class ModelRequest(Strict):
+    model:str=Field(min_length=1,max_length=120)
+    kind:Literal['generation','embedding']='generation'
+class ClaudeRequest(Strict):
+    model:Literal['claude-opus-5-5','claude-sonnet-5-5']
+    api_key:SecretStr|None=None
+    consent:Literal[True]
 class ManualRequirement(Item): rationale:str=Field(min_length=1)
 class Supersede(Strict): replacement_document_id:str; rationale:str=Field(min_length=1)
 class IssueRequest(Strict): requirement_ids:list[str]=Field(min_length=2,max_length=30)
@@ -96,6 +130,7 @@ class Review(Strict):
     expected_revision:int=Field(ge=1)
     review:Literal['accepted','rejected','pending']
     statement:str|None=Field(default=None,min_length=1,max_length=4000)
+    type:FactType|None=None
     category:Category|None=None
     mandatory:Literal['yes','no','unknown']|None=None
     priority:Literal['high','medium','low','unknown']|None=None
@@ -121,16 +156,32 @@ def ai_config(): return model_config.config(DB)
 
 @api.post('/ai/config/use',status_code=202)
 def use_model(v:ModelRequest):
-    if v.model not in model_config.MODELS and v.model!=model_config.selected(DB):
-        raise HTTPException(422,'Choose a listed local Ollama model')
+    catalog,selected=(model_config.EMBEDDINGS,model_config.selected_embedding) if v.kind=='embedding' else (model_config.MODELS,model_config.selected_local)
+    if v.model not in catalog and v.model!=selected(DB):
+        raise HTTPException(422,'Choose a listed Ollama model for this role')
     if not LOCK.acquire(blocking=False): raise Conflict('Another model operation is running; retry after completion')
-    model_config.start_operation(v.model)
-    try: threading.Thread(target=model_config.activate,args=(DB,v.model,LOCK),name='ollama-model-switch',daemon=True).start()
+    model_config.start_operation(v.model,v.kind)
+    try: threading.Thread(target=model_config.activate,args=(DB,v.model,LOCK,v.kind),name='ollama-model-switch',daemon=True).start()
     except RuntimeError:
         model_config.update(state='failed',detail='Could not start model activation')
         LOCK.release()
         raise ModelError('Could not start model activation','worker_start_failed')
     return {'model':v.model,'state':'checking'}
+
+@api.post('/ai/config/claude')
+def use_claude(v:ClaudeRequest):
+    key=v.api_key.get_secret_value().strip() if v.api_key else ''
+    if key and not re.fullmatch(r'[!-~]{1,768}',key):
+        raise HTTPException(422,'Enter a valid Claude API key.')
+    with acquired_model():
+        model_config.activate_claude(DB,v.model,key)
+        return {'active_provider':'claude','active_model':v.model}
+
+@api.delete('/ai/config/claude')
+def remove_claude():
+    with acquired_model():
+        model_config.disconnect_claude(DB)
+        return {'active_provider':'ollama','active_model':model_config.selected_local(DB)}
 
 @api.get('/workspaces')
 def workspaces(deleted:bool=False):
@@ -150,6 +201,13 @@ def update_workspace(w:str,v:WorkspaceUpdate):
         before,after=DB.change_workspace(c,w,changes,v.expected_revision)
         if before!=after: DB.log(c,w,'workspace_updated',{'before':before,'after':after})
         return after
+
+@api.delete('/workspaces/trash',summary='Permanently delete all workspaces in Trash')
+def empty_trash(v:EmptyTrash):
+    with acquired_model():
+        with DB.tx() as c: count=DB.empty_trash(c,v.expected_revisions)
+        DB.clean_deleted_blobs()
+    return {'deleted_count':count}
 
 @api.delete('/workspaces/{w}',summary='Move a workspace to Trash')
 def delete_workspace(w:str,expected_revision:int|None=Query(None,ge=1)):
@@ -214,6 +272,89 @@ async def upload(w:str,files:list[UploadFile]=File(...),role:Literal['bid','know
 @api.get('/workspaces/{w}/documents')
 def documents(w:str):
     with DB.tx() as c: return DB.list(c,w,'document')
+
+def editable_document(c,w,d,expected_revision):
+    doc=DB.get(c,w,'document',d)
+    if doc['role']=='knowledge': raise Conflict('Manage knowledge files in Knowledge')
+    if doc.get('revision',1)!=expected_revision: raise Conflict('Document changed. Refresh the page and try again.')
+    return doc
+
+@api.patch('/workspaces/{w}/documents/{d}',summary='Edit a bid or addendum filename and role')
+def update_document(w:str,d:str,v:DocumentUpdate):
+    with acquired_model(),DB.tx() as c:
+        doc=editable_document(c,w,d,v.expected_revision)
+        if Path(v.name).suffix.lower()!=Path(doc['name']).suffix.lower(): raise HTTPException(422,'Keep the original file extension')
+        if doc['name']==v.name and doc['role']==v.role: return doc
+        if v.role!=doc['role']:
+            if not doc['active']: raise Conflict('Only active documents can change role')
+            if any(other['role']==v.role and other['sha256']==doc['sha256'] for other in DB.list(c,w,'document')):
+                raise Conflict('This file already exists in the selected role')
+        updated=DB.put(c,w,'document',{**doc,'name':v.name,'role':v.role,'revision':v.expected_revision+1},d)
+        invalidate(c,w,'document_updated')
+        DB.log(c,w,'document_updated',{'before':doc,'after':updated})
+        return updated
+
+def remove_document_records(c,w,d):
+    requirements=DB.list(c,w,'requirement')
+    def remaining(citations): return [e for e in citations if e['document_id']!=d]
+    removed={r['id'] for r in requirements if (r['document_id']==d or any(e['document_id']==d for e in r['evidence'])) and not remaining(r['evidence'])}
+    revised=set()
+    for r in requirements:
+        if r['id'] in removed:
+            DB.delete(c,w,'requirement',r['id'])
+            continue
+        changes={}
+        citations=remaining(r['evidence'])
+        if citations!=r['evidence']:
+            changes.update(evidence=citations,compliance_explanation=None)
+            if r['document_id']==d:
+                changes.update(document_id=citations[0]['document_id'],run_id=None)
+        if (historical:=remaining(r.get('superseded_evidence',[])))!=r.get('superseded_evidence',[]):
+            changes['superseded_evidence']=historical
+        for key in ('consolidated_into','equivalent_to','possible_duplicate_of','possible_conflict_with','upgrade_of'):
+            if r.get(key) in removed: changes[key]=None
+        if changes:
+            DB.put(c,w,'requirement',{**r,**changes,'revision':r['revision']+1},r['id'])
+            revised.add(r['id'])
+    for issue in DB.list(c,w,'issue'):
+        if removed.intersection(issue['requirement_ids']) or remaining(issue['evidence'])!=issue['evidence']:
+            DB.delete(c,w,'issue',issue['id'])
+    retained_drafts=set()
+    for draft_ in DB.list(c,w,'draft'):
+        if draft_['requirement_id'] in removed:
+            DB.delete(c,w,'draft',draft_['id'])
+            continue
+        retained_drafts.add(draft_['id'])
+        if draft_['requirement_id'] in revised:
+            DB.put(c,w,'draft',{**draft_,'review':'pending','stale':True,'revision':draft_['revision']+1,'invalidated_by':'document_deleted'},draft_['id'])
+    for kind in ('task','clarification'):
+        for item in DB.list(c,w,kind):
+            if item.get('requirement_id') in removed: DB.put(c,w,kind,{**item,'requirement_id':None},item['id'])
+    for item in DB.list(c,w,'addendum'):
+        kept_draft_ids=[i for i in item['affected_draft_ids'] if i in retained_drafts]
+        if d in (item['old_document_id'],item['new_document_id']):
+            DB.delete(c,w,'addendum',item['id'])
+        elif removed.intersection(item['affected_requirement_ids']) or kept_draft_ids!=item['affected_draft_ids']:
+            changes={'affected_requirement_ids':[r for r in item['affected_requirement_ids'] if r not in removed],
+                     'affected_draft_ids':kept_draft_ids}
+            DB.put(c,w,'addendum',{**item,**changes},item['id'])
+    for doc in DB.list(c,w,'document'):
+        if doc.get('superseded_by')==d:
+            DB.put(c,w,'document',{**doc,'superseded_by':None,'revision':doc.get('revision',1)+1},doc['id'])
+    return len(removed)
+
+@api.delete('/workspaces/{w}/documents/{d}',summary='Delete a bid or addendum and its source records')
+def delete_document(w:str,d:str,expected_revision:int=Query(...,ge=1)):
+    with acquired_model():
+        with DB.tx() as c:
+            doc=editable_document(c,w,d,expected_revision)
+            count=remove_document_records(c,w,d)
+            DB.delete_document_source(c,w,doc)
+            invalidate(c,w,'document_deleted')
+            DB.log(c,w,'document_deleted',{'document_id':d,'name':doc['name'],'removed_requirements':count})
+        DB.clean_deleted_blobs()
+    return {'document_id':d,'removed_requirements':count}
+
 @api.get('/workspaces/{w}/documents/{d}/original')
 def original(w:str,d:str):
     with DB.tx() as c:
@@ -237,11 +378,11 @@ def reparse(w:str,d:str,v:ParseRequest):
         with DB.tx() as c:
             current=DB.get(c,w,'document',d)
             if not current['active']: raise Conflict('Document was superseded during parsing')
-            if [(b.locator,b.text,b.context,b.method,b.meta) for b in parsed.blocks]==[(b['locator'],b['text'],b['context'],b['method'],b['meta']) for b in document_blocks(DB,c,w,current)]:
+            if current.get('parser_version')==PARSER_VERSION and [(b.locator,b.text,b.context,b.kind,b.method,b.meta) for b in parsed.blocks]==[(b['locator'],b['text'],b['context'],b['kind'],b['method'],b['meta']) for b in document_blocks(DB,c,w,current)]:
                 return current
             revision=current.get('source_revision',1)+1
             for b in parsed.blocks: DB.put(c,w,'block',{**asdict(b),'document_id':d,'source_revision':revision})
-            doc=DB.put(c,w,'document',{**current,'source_revision':revision,'parser_version':PARSER_VERSION,'block_count':len(parsed.blocks),
+            doc=DB.put(c,w,'document',{**current,'source_revision':revision,'revision':current.get('revision',1)+1,'parser_version':PARSER_VERSION,'block_count':len(parsed.blocks),
                        'parse_status':'review_required' if parsed.warnings else 'parsed','warnings':parsed.warnings,'extraction_status':'not_started'},d)
             invalidate(c,w,'source_reparsed')
             DB.log(c,w,'document_reparsed',{'document_id':d,'source_revision':revision,'block_count':len(parsed.blocks)})
@@ -254,9 +395,9 @@ def evidence(w:str,b:str):
 # Serialize all model work in the single-worker local application.
 LOCK=threading.Lock()
 @contextmanager
-def model_session():
+def model_session(*,embedding_only=False):
     with acquired_model():
-        m=Ollama(model_config.selected(DB))
+        m=model_config.open_model(DB,Ollama,embedding_only=embedding_only)
         try: yield m
         finally: m.close()
 
@@ -271,7 +412,7 @@ def extract(w:str,d:str,v:ExtractRequest):
     if not LOCK.acquire(blocking=False): raise Conflict('Another model operation is running; retry after completion')
     m=None
     try:
-        m=Ollama(model_config.selected(DB)); run,parts=prepare(DB,w,d,m,v.second_pass,invalidate)
+        m=model_config.open_model(DB,Ollama); run,parts=prepare(DB,w,d,m,v.second_pass,invalidate)
     except BaseException:
         try:
             if m: m.close()
@@ -330,7 +471,11 @@ def issue_review(w:str,i:str,decision:Literal['confirmed','dismissed'],rationale
 @api.get('/workspaces/{w}/requirements')
 def requirements(w:str):
     with DB.tx() as c: rows=DB.list(c,w,'requirement')
-    return historical_duplicate_flags(rows)
+    return [{**row,
+             'normalized_requirement':row.get('normalized_requirement') or row.get('checklist_text') or row['statement'],
+             'normalization_status':('normalized' if row.get('normalized_requirement') or row.get('checklist_text') else 'source_text'),
+             'contextual_interpretation':row.get('contextual_interpretation') or {'section':row.get('source_context','')},
+             'checklist_status':checklist_status(row)} for row in historical_duplicate_flags(rows)]
 @api.post('/workspaces/{w}/requirements')
 def manual_requirement(w:str,v:ManualRequirement):
     with DB.tx() as c:
@@ -350,9 +495,29 @@ def review(w:str,r:str,v:Review):
         if old['revision']!=v.expected_revision: raise Conflict('Record changed; reload')
         if not old['active']: raise Conflict('Superseded requirement')
         changes=v.model_dump(exclude_none=True,exclude={'expected_revision'})
+        if any(value in changes and changes[value]!=old.get(value) for value in ('statement','type','mandatory')):
+            changes['checklist_text']=None
+            changes['normalized_requirement']=None
+            changes['contextual_interpretation']={k:v for k,v in old.get('contextual_interpretation',{}).items() if k!='note'}
+        if any(value in changes and changes[value]!=old.get(value) for value in ('statement','type','mandatory','category')):
+            changes['compliance_explanation']=None
+        if changes.get('statement',old['statement'])!=old['statement']: changes['human_edited_statement']=True
         if v.review=='accepted' and v.disposition=='compliant' and not v.response.strip(): raise HTTPException(422,'Compliant requires human-reviewed response')
         new=DB.put(c,w,'requirement',{**old,**changes,'revision':old['revision']+1,'reviewed_at':now()},r)
         invalidate_drafts(c,w,'requirement_edited',requirement=r); invalidate(c,w,'requirement_edited'); DB.log(c,w,'requirement_reviewed',{'before':old,'after':new}); return new
+
+@api.post('/workspaces/{w}/requirements/{r}/explain',summary='Generate a source-checked plain-language explanation')
+def explain(w:str,r:str):
+    with model_session() as model:
+        with DB.tx() as c:
+            requirement=DB.get(c,w,'requirement',r)
+            if not requirement['active'] or requirement['review']=='rejected': raise Conflict('Choose an active, non-rejected requirement')
+        explanation=explain_requirement(model,requirement)
+        with DB.tx() as c:
+            if DB.get(c,w,'requirement',r)!=requirement: raise Conflict('Requirement changed during generation. Refresh and try again.')
+            DB.put(c,w,'requirement',{**requirement,'compliance_explanation':explanation},r)
+            DB.log(c,w,'requirement_explained',{'requirement_id':r,'model':model.model,'prompt_version':PROMPT_VERSION})
+        return explanation
 
 @api.post('/workspaces/{w}/documents/{d}/knowledge-approval')
 def knowledge_approval(w:str,d:str,v:KnowledgeApproval):
@@ -370,8 +535,9 @@ def knowledge_blocks(c,w):
     ids={d['id'] for d in DB.list(c,w,'document') if eligible(d)}; return [b for b in DB.list(c,w,'block') if b['document_id'] in ids]
 @api.post('/workspaces/{w}/knowledge/index')
 def index(w:str):
-    with model_session() as m:
+    with model_session(embedding_only=True) as m:
         digest=m.identity().get(m.embedding)
+        if not digest: raise ModelError('Activate an installed embedding model in AI Configuration','model_missing')
         with DB.tx() as c: bs=[b for b in knowledge_blocks(c,w) if not b.get('embedding') or b.get('embedding_model')!=m.embedding or b.get('embedding_digest')!=digest]
         done=0
         for n in range(0,len(bs),16):
@@ -384,7 +550,7 @@ def index(w:str):
         return {'indexed':done}
 @api.post('/workspaces/{w}/knowledge/search')
 def search(w:str,v:QueryRequest):
-    with model_session() as m:
+    with model_session(embedding_only=True) as m:
         with DB.tx() as c: bs=knowledge_blocks(c,w)
         hits,mode=retrieve(m,v.query,bs,v.k)
         with DB.tx() as c:
@@ -397,9 +563,10 @@ def generate_draft(w:str,r:str):
             req=DB.get(c,w,'requirement',r)
             if not req['active'] or req['review']!='accepted': raise Conflict('Accept requirement extraction before drafting')
             bs=knowledge_blocks(c,w)
-        hits,mode=retrieve(m,req['statement'],bs,8)
+        statement=req.get('normalized_requirement') or req['statement']
+        hits,mode=retrieve(getattr(m,'local',m),statement,bs,8)
         identity=m.identity() if hits else {}
-        output=draft(m,req['statement'],hits)
+        output=draft(m,statement,hits)
         with DB.tx() as c:
             current=DB.get(c,w,'requirement',r)
             if current['revision']!=req['revision'] or not current['active']: raise Conflict('Requirement changed during generation')
@@ -425,14 +592,24 @@ def supersede(w:str,d:str,v:Supersede):
         old=DB.get(c,w,'document',d); new=DB.get(c,w,'document',v.replacement_document_id)
         if d==new['id'] or not old['active'] or not new['active'] or old['role']=='knowledge' or new['role']=='knowledge': raise Conflict('Use distinct active bid documents; supplemental addenda must not supersede entire source')
         if new['extraction_status']!='complete': raise Conflict('Extract and review replacement before superseding')
-        replacement=[r for r in DB.list(c,w,'requirement') if r['document_id']==new['id'] and r['active']]
+        rows=DB.list(c,w,'requirement')
+        replacement=[r for r in rows if r['active'] and (r['document_id']==new['id'] or
+                     any(e['document_id']==new['id'] for e in r['evidence']))]
         if not replacement or any(r['review']=='pending' for r in replacement): raise Conflict('Review all replacement requirements first')
         compared=any(a['old_document_id']==d and a['new_document_id']==new['id'] and a['status']=='reviewed' for a in DB.list(c,w,'addendum'))
         if not compared: raise Conflict('Compare and acknowledge version impact first')
-        for r in DB.list(c,w,'requirement'):
-            if r['document_id']==d and r['active']:
-                DB.put(c,w,'requirement',{**r,'active':False,'revision':r['revision']+1},r['id']); invalidate_drafts(c,w,'source_superseded',requirement=r['id'])
-        old=DB.put(c,w,'document',{**old,'active':False,'superseded_by':new['id'],'supersession_rationale':v.rationale},d)
+        for r in rows:
+            if not r['active']: continue
+            retired=[e for e in r['evidence'] if e['document_id']==d]
+            if r['document_id']!=d and not retired: continue
+            remaining=[e for e in r['evidence'] if e['document_id']!=d]
+            updates={'active':False} if not remaining else {
+                'document_id':remaining[0]['document_id'],'evidence':remaining,
+                'compliance_explanation':None,
+                'superseded_evidence':[*r.get('superseded_evidence',[]),*retired]}
+            DB.put(c,w,'requirement',{**r,**updates,'revision':r['revision']+1},r['id'])
+            invalidate_drafts(c,w,'source_superseded',requirement=r['id'])
+        old=DB.put(c,w,'document',{**old,'active':False,'superseded_by':new['id'],'supersession_rationale':v.rationale,'revision':old.get('revision',1)+1},d)
         invalidate(c,w,'source_superseded'); DB.log(c,w,'source_superseded',old); return old
 @api.post('/workspaces/{w}/addenda/compare')
 def addendum(w:str,v:Addendum):

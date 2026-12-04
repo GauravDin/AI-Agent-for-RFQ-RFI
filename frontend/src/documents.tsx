@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent, type ReactNode } from 'react'
-import { Activity, BookOpen, FilePlus2, FileSearch, FileText, Upload } from 'lucide-react'
+import { useCallback, useState, type FormEvent, type ReactNode } from 'react'
+import { Activity, BookOpen, ClipboardCheck, FilePlus2, FileSearch, FileText, GitCompareArrows, Pencil, Trash2, Upload } from 'lucide-react'
 import { categories, factTypes, get, mandatory, priorities, type Addendum, type Block, type Coverage, type Document, type Run, type UploadResult } from './api'
-import { Badge, Dialog, Empty, ErrorPanel, Form, Loading, Panel, bytes, dateTime, human, localInput, useActions, useLoad } from './ui'
-import { NoRecords, Original, useSave, useWorkspace } from './workspace'
+import { Badge, Dialog, Empty, ErrorPanel, Form, IconAction, Loading, Panel, bytes, dateTime, human, localInput, useActions, useLoad } from './ui'
+import { NoRecords, Original, useExtractionRuns, useSave, useWorkspace } from './workspace'
 
 export function UploadButton({ knowledge = false, result }: { knowledge?: boolean; result: (rows: UploadResult[]) => void }) {
   const [open, setOpen] = useState(false)
@@ -18,7 +18,7 @@ export function UploadButton({ knowledge = false, result }: { knowledge?: boolea
     void save<{ results: UploadResult[] }>('/documents', data, 'Uploading and parsing source files…', 'Upload processed. Review the results for each file.', (payload) => { result(payload.results); setOpen(false) })
   }
   return <>
-    <button className="button primary" disabled={Boolean(pending)} onClick={() => setOpen(true)}><Upload size={17} />{knowledge ? 'Upload knowledge' : 'Upload documents'}</button>
+    <IconAction icon={Upload} label={knowledge ? 'Upload knowledge' : 'Upload documents'} tone="primary" disabled={Boolean(pending)} onClick={() => setOpen(true)} />
     {open && <Dialog title={knowledge ? 'Upload knowledge' : 'Upload documents'} onClose={() => setOpen(false)}>
       <form onSubmit={submit}><fieldset disabled={Boolean(pending)} className="upload-form">
         {knowledge ? <input name="role" type="hidden" value="knowledge" /> : <label className="field"><span>Document role</span><select name="role" defaultValue="bid"><option value="bid">Bid document</option><option value="addendum">Addendum</option></select></label>}
@@ -46,7 +46,7 @@ export function FileCard({ file, children }: { file: Document; children?: ReactN
     <div className="item-head"><div className="file-title"><span className="file-icon"><FileText size={21} /></span><div><h3>{file.name}</h3><p className="meta">{human(file.role)} · {bytes(file.size)} · {file.block_count} blocks</p></div></div>
       <div className="badges"><Badge value={file.parse_status} />{!file.active && <Badge value="superseded" />}</div></div>
     {file.warnings.length > 0 && <details className="details warning-copy"><summary>{file.warnings.length} parser {file.warnings.length === 1 ? 'warning' : 'warnings'}</summary><ul>{file.warnings.map((warning) => <li key={warning}>{warning}</li>)}</ul></details>}
-    <div className="button-row"><button className="button secondary small" disabled={!file.block_count} onClick={() => setBrowse(true)}><FileSearch size={16} /> View source</button><Original document={file} />{children}</div>
+    <div className="button-row"><IconAction icon={FileSearch} label="View source" disabled={!file.block_count} onClick={() => setBrowse(true)} /><Original document={file} />{children}</div>
     {browse && <DocumentBlocks file={file} onClose={() => setBrowse(false)} />}
   </article>
 }
@@ -66,7 +66,7 @@ function DocumentBlocks({ file, onClose }: { file: Document; onClose: () => void
         {b.context && <p className="source-context">{b.context}</p>}
         <div className="source-text">{b.text}</div>
         {Object.keys(b.meta).length > 0 && <details className="details"><summary>Source metadata</summary><pre>{JSON.stringify(b.meta, null, 2)}</pre></details>}
-        {file.active && file.role !== 'knowledge' && <button className="button quiet small" onClick={() => setManual({ block: b, quote: b.text.length <= 5800 ? b.text : '' })}>Add requirement from block</button>}
+        {file.active && file.role !== 'knowledge' && <IconAction icon={FilePlus2} label="Add requirement from block" onClick={() => setManual({ block: b, quote: b.text.length <= 5800 ? b.text : '' })} />}
       </article>)}</div>
       {result.value.total > limit && <div className="pagination"><span>{offset + 1}–{Math.min(offset + limit, result.value.total)} of {result.value.total}</span><div className="button-row">
         <button className="button secondary small" disabled={!offset} onClick={() => setOffset(offset - limit)}>Previous</button>
@@ -93,50 +93,60 @@ function ManualRequirement({ block, quote, close }: { block: Block; quote: strin
 }
 
 export function DocumentsPage() {
-  const { documents, runs, reload, base } = useWorkspace()
-  const { pending } = useActions()
+  const { documents, reload, health, workspace } = useWorkspace()
+  const { runs, active, clearLiveRuns } = useExtractionRuns()
+  const { pending, clear } = useActions()
   const [submitted, setSubmitted] = useState<UploadResult[]>([])
   const [extract, setExtract] = useState<Document>()
   const [reparse, setReparse] = useState<Document>()
-  const [liveRuns, setLiveRuns] = useState<Run[]>()
+  const [edit, setEdit] = useState<Document>()
+  const [remove, setRemove] = useState<Document>()
   const files = documents.filter((item) => item.role !== 'knowledge')
   const save = useSave()
-  const active = (liveRuns ?? runs).some((run) => ['queued', 'running'].includes(run.status))
-  useEffect(() => {
-    if (!active) return
-    const controller = new AbortController()
-    let reading = false
-    const timer = window.setInterval(() => {
-      if (reading) return
-      reading = true
-      void get<Run[]>(`${base}/runs`, controller.signal).then((rows) => {
-        if (controller.signal.aborted) return
-        setLiveRuns(rows)
-        if (!rows.some((row) => ['queued', 'running'].includes(row.status))) void reload().then(() => setLiveRuns(undefined))
-      }).catch(() => { /* Keep the last confirmed progress while the service is unavailable. */ }).finally(() => { reading = false })
-    }, 1800)
-    return () => { window.clearInterval(timer); controller.abort() }
-  }, [base, active, reload])
+  const latestRuns = new Map(runs.map((run) => [run.document_id, run]))
   return <div className="stack">
     <Panel title="Bid documents" subtitle="Upload the original request and any addenda to start building the compliance matrix." action={<UploadButton result={setSubmitted} />}>
-      {files.length ? <div className="record-list">{files.map((file) => <FileCard file={file} key={file.id}>
-        <Badge value={(liveRuns ?? runs).filter((run) => run.document_id === file.id).at(-1)?.status === 'running' && active ? 'running' : file.extraction_status} />
-        {file.active && file.block_count > 0 && file.extraction_status !== 'complete' && <button className="button secondary small" disabled={Boolean(pending) || active} onClick={() => setExtract(file)}><Activity size={16} />{file.extraction_status === 'not_started' ? 'Extract requirements' : ['queued', 'running'].includes(file.extraction_status) ? 'Extracting requirements' : 'Resume or retry extraction'}</button>}
-        {file.active && (!file.parser_version || file.parse_status === 'review_required') && <button className="button secondary small" disabled={Boolean(pending) || active} onClick={() => setReparse(file)}>Refresh source parsing</button>}
+      {files.length ? <div className="record-list">{files.map((file) => {
+        const latest = latestRuns.get(file.id)
+        const running = active && latest && ['queued', 'running'].includes(latest.status)
+        return <FileCard file={file} key={file.id}>
+        <Badge value={running ? latest.status : file.extraction_status} />
+        <button className="button secondary small" disabled={!file.active || !file.block_count || Boolean(pending) || active} onClick={() => setExtract(file)}>
+          <Activity size={16} />Extract requirements
+        </button>
+        <IconAction icon={Pencil} label="Edit document" disabled={Boolean(pending) || active} onClick={() => setEdit(file)} />
+        <IconAction icon={Trash2} label="Delete document" disabled={Boolean(pending) || active} onClick={() => setRemove(file)} />
+        {file.active && (!file.parser_version || file.parse_status === 'review_required' || (health?.parser_version && health.parser_version !== file.parser_version)) && <button className="button secondary small" disabled={Boolean(pending) || active} onClick={() => setReparse(file)}>Refresh source parsing</button>}
         {!file.active && file.superseded_by && <ReplacementName id={file.superseded_by} />}
-      </FileCard>)}</div> : <Empty title="No bid documents yet" icon={<FileText size={24} />}>Upload the request, attachments or a ZIP archive.</Empty>}
+      </FileCard>})}</div> : <Empty title="No bid documents yet" icon={<FileText size={24} />}>Upload the request, attachments or a ZIP archive.</Empty>}
     </Panel>
     <UploadResults rows={submitted} />
     <Addenda />
-    <Panel title="Extraction runs" action={<button className="button secondary small" onClick={reload}>Refresh runs</button>}>
-      {(liveRuns ?? runs).length ? <div className="record-list">{[...(liveRuns ?? runs)].reverse().map((run) => <RunRecord key={run.id} run={run} />)}</div> : <NoRecords title="No extraction runs">Extraction runs will appear here when started.</NoRecords>}
+    <Panel title="Extraction runs" action={<div className="button-row">
+      {runs.some((run) => (run.accounted_segments ?? 0) > 0 || (run.created_requirements ?? 0) > 0) && <IconAction icon={ClipboardCheck} label="Open actionable checklist" href={'#/' + workspace.id + '/compliance'} />}
+      <button className="button secondary small" onClick={reload}>Refresh runs</button></div>}>
+      {runs.length ? <div className="record-list">{[...runs].reverse().map((run) => <RunRecord key={run.id} run={run} />)}</div> : <NoRecords title="No extraction runs">Extraction runs will appear here when started.</NoRecords>}
     </Panel>
+    {edit && <Dialog title="Edit document" onClose={() => setEdit(undefined)}>
+      <Form submit="Save document" fields={[
+        { name: 'name', label: 'Filename', value: edit.name, maxLength: 255, required: true, wide: true, hint: 'Keep the original file extension.' },
+        ...(edit.active ? [{ name: 'role', label: 'Document role', value: edit.role, options: [{ value: 'bid', label: 'Bid document' }, { value: 'addendum', label: 'Addendum' }] }] : []),
+      ]} onSubmit={({ name, role = edit.role }) => void save(`/documents/${edit.id}`, { name, role, expected_revision: edit.revision ?? 1 }, 'Saving document…', 'Document updated.', () => setEdit(undefined), 'PATCH')} />
+    </Dialog>}
+    {remove && <Dialog title="Delete document" onClose={() => setRemove(undefined)}>
+      <p>Permanently delete <strong>{remove.name}</strong>?</p>
+      <p className="muted">Its original file, extraction runs, and requirements that rely solely on this document will be removed.</p>
+      <div className="form-actions button-row">
+        <button className="button secondary" disabled={Boolean(pending)} onClick={() => { clear(); setRemove(undefined) }}>Cancel</button>
+        <button className="button danger" disabled={Boolean(pending)} onClick={() => void save(`/documents/${remove.id}?expected_revision=${remove.revision ?? 1}`, undefined, 'Deleting document…', 'Document deleted.', () => { setSubmitted([]); clearLiveRuns(); setRemove(undefined) }, 'DELETE')}>Delete permanently</button>
+      </div>
+    </Dialog>}
     {extract && <Dialog title="Extract requirements" onClose={() => setExtract(undefined)}>
       <p className="muted">{extract.name}. Extracted records will be available for human review in Compliance.</p>
-      {extract.extraction_status !== 'not_started' && <p className="warning-copy">A compatible incomplete run will continue from its last saved checkpoint. A model, source version, or settings change starts a new run and keeps previously saved requirements.</p>}
+      {extract.extraction_status !== 'not_started' && <p className="muted">Matching settings reuse a completed run or resume a retryable run. Changing the model, source version, or settings starts a new run.</p>}
       <Form submit="Start extraction" fields={[]} onSubmit={(v) => {
-        void save<Run>(`/documents/${extract.id}/extract`, { second_pass: v.second_pass === 'on', background: true }, 'Queuing extraction…', (run) => run.status === 'queued' ? 'Extraction queued. Follow progress in Extraction runs.' : 'The existing run already covers these settings. Review its findings in Extraction runs.', () => { setLiveRuns(undefined); setExtract(undefined) })
-      }}><label className="check"><input type="checkbox" name="second_pass" defaultChecked={(liveRuns ?? runs).filter((run) => run.document_id === extract.id).at(-1)?.second_pass ?? true} /> Run targeted recall and semantic checks</label></Form>
+        void save<Run>(`/documents/${extract.id}/extract`, { second_pass: v.second_pass === 'on', background: true }, 'Queuing extraction…', (run) => run.status === 'queued' ? 'Extraction queued. Follow progress in Extraction runs.' : 'The existing run already covers these settings. Review its findings in Extraction runs.', () => { clearLiveRuns(); setExtract(undefined) })
+      }}><label className="check"><input type="checkbox" name="second_pass" defaultChecked={latestRuns.get(extract.id)?.second_pass ?? true} /> Run targeted recall and semantic checks</label></Form>
     </Dialog>}
     {reparse && <Dialog title="Refresh source parsing" onClose={() => setReparse(undefined)}>
       <p className="muted">Reparse {reparse.name} using the current layout and OCR settings. Existing requirements, citations and extraction history are kept.</p>
@@ -153,25 +163,54 @@ function ReplacementName({ id }: { id: string }) {
   return <span className="meta">Replaced by {docName(id)}</span>
 }
 
+const stageCopy: Record<string, { title: string; detail: string }> = {
+  visual: { title: 'Reviewing page layout', detail: 'Inspecting flagged pages for visual details that affect how the source should be read.' },
+  first: { title: 'Finding requirements', detail: 'Reading source clauses and table rows to identify obligations, deadlines, and conditions.' },
+  recall: { title: 'Checking for missed requirements', detail: 'Revisiting source material where the first pass may have missed a condition or obligation.' },
+  verify: { title: 'Checking against the source', detail: 'Comparing requirements with the cited text and checking for changes in meaning, scope, or figures.' },
+  consolidate: { title: 'Comparing similar requirements', detail: 'Checking whether requirements describe the same obligation or need separate review.' },
+  explain: { title: 'Writing plain-language explanations', detail: 'Rephrasing dense wording and checking that the explanation preserves the source meaning.' },
+}
+
 function RunRecord({ run }: { run: Run }) {
-  const { docName, source } = useWorkspace()
+  const { docName, source, health } = useWorkspace()
   const [coverage, setCoverage] = useState(false)
-  const phase = { first: 'Extracting source', recall: 'Checking missed candidates', verify: 'Verifying evidence', visual: 'Inspecting a flagged page' }[run.phase ?? '']
+  const running = run.status === 'running'
+  const current = running ? stageCopy[run.phase ?? ''] : undefined
+  const stages = (run.activity_stages ?? []).filter((stage) => Object.hasOwn(stageCopy, stage))
   const batchName = (batch: number | string) => typeof batch === 'number' ? batch + 1 : batch
+  const sourceReview = run.needs_review?.length ?? 0
+  const visualReview = run.visual_review?.filter((item) => item.review).length ?? 0
+  const fallbackCount = run.source_text_fallbacks?.length ?? 0
+  const older = Boolean(health?.extraction_plan_version && (run.plan_version ?? 0) < health.extraction_plan_version)
   return <article className="record"><div className="item-head"><div><h3>{docName(run.document_id)}</h3><p className="meta">{run.model} · {dateTime(run.updated_at)}</p></div><Badge value={run.status} /></div>
-    <p className="muted">{run.batch_count ? `${run.processed_batches ?? 0} of ${run.batch_count} batches finished` : 'Waiting for batch results'} · {run.created_requirements ?? 0} new requirements{phase ? ` · ${phase}` : ''}</p>
-    {run.source_blocks !== undefined && <p className="meta">{run.accounted_blocks ?? 0} of {run.source_blocks} source blocks processed · {run.accounted_segments ?? 0} of {run.source_segments} source segments</p>}
+    <p className="muted" aria-live="polite">{current ? current.title : running ? 'Preparing the document for extraction.' :
+      run.status === 'queued' ? 'Waiting for the model to begin.' : run.status === 'complete' ? 'Results are ready in Compliance.' : null}</p>
+    {stages.length > 0 && <details className="details" open>
+      <summary>Extraction activity</summary>
+      <ol className="extraction-activity">{stages.map((stage) => <li key={stage} aria-current={running && stage === run.phase ? 'step' : undefined}>
+        <strong>{stageCopy[stage].title}</strong><p className="meta">{stageCopy[stage].detail}</p>
+      </li>)}</ol>
+    </details>}
     {Boolean(run.suppressed_duplicates || run.possible_duplicates) && <p className="meta">{run.suppressed_duplicates ?? 0} duplicates withheld · {run.possible_duplicates ?? 0} possible duplicates for review</p>}
     {run.status === 'failed' && <p className="warning-copy">No source batch completed. Check the failure details before retrying.</p>}
     {run.status === 'interrupted' && <p className="warning-copy">The run stopped before finishing. Resume to continue from saved checkpoints.</p>}
-    {run.status === 'partial' && <p className="warning-copy">Review failed batches, rejected selections and unresolved source before relying on these results.</p>}
-    <details className="details"><summary>Run details</summary><p className="meta">Prompt {run.prompt_version}{run.digest && <> · Digest {run.digest}</>}</p>
+    {run.status === 'partial' && older &&
+      <p className="meta">This run used an earlier extraction version. Open Run details to see its saved findings.</p>}
+    {run.status === 'partial' && !older && <p className="warning-copy">
+      {run.failed_batches.length || run.rejected.length ? 'Saved results are available.' : 'Extraction finished.'}
+      {run.failed_batches.length > 0 && <> {run.failed_batches.length} {run.failed_batches.length === 1 ? 'batch needs' : 'batches need'} retry.</>}
+      {run.rejected.length > 0 && <> {run.rejected.length} rejected {run.rejected.length === 1 ? 'selection can' : 'selections can'} be retried.</>}
+      {sourceReview + visualReview > 0 && <> {sourceReview + visualReview} {sourceReview + visualReview === 1 ? 'source item needs' : 'source items need'} review.</>}
+    </p>}
+    {fallbackCount > 0 && <p className="meta">Kept exact source wording for {fallbackCount} {fallbackCount === 1 ? 'segment' : 'segments'} after checking the proposed rewrites.</p>}
+    <details id={'extraction-run-' + run.id} className="details"><summary>Run details</summary><p className="meta">Prompt {run.prompt_version}{run.digest && <> · Digest {run.digest}</>}</p>
       {run.failed_batches.map((batch) => <div key={batch.batch}><p className="warning-copy">Batch {batchName(batch.batch)} · {batch.stage && `${human(batch.stage)} · `}{batch.reason}</p><div className="button-row">{batch.block_ids.map((id, i) => <button key={id} className="button quiet small" onClick={() => source({ block_id: id })}>Source block {i + 1}</button>)}</div></div>)}
       {run.rejected.map((item, index) => <p key={index} className="warning-copy">Batch {batchName(item.batch)} · {human(item.reason)}{item.statement && ` · ${item.statement}`}</p>)}
       {run.needs_review?.map((item, index) => <button className="button quiet small" key={`${item.block_id}-${index}`} onClick={() => source({ block_id: item.block_id })}>{item.locator} · {human(item.reason)}</button>)}
       {run.visual_review?.map((item) => <p key={item.index} className={item.review ? 'warning-copy' : 'meta'}>{item.locator} · Visual review {human(item.state).toLowerCase()}{item.layout ? ` · ${human(item.layout)}` : ''}{item.reason ? ` · ${human(item.reason)}` : ''}{item.regions.length ? ` · ${item.regions.map(human).join(', ')}` : ''}</p>)}
     </details>
-    {run.source_blocks !== undefined && <button className="button secondary small" onClick={() => setCoverage(true)}>View source coverage</button>}
+    {run.source_blocks !== undefined && <IconAction icon={FileSearch} label="View source coverage" onClick={() => setCoverage(true)} />}
     {coverage && <CoverageDialog id={run.id} close={() => setCoverage(false)} />}
   </article>
 }
@@ -187,7 +226,7 @@ function CoverageDialog({ id, close }: { id: string; close: () => void }) {
     {result.error ? <ErrorPanel error={result.error} retry={result.reload} /> : result.busy || !result.value ? <Loading /> : <>
       {result.value.total === 0 ? <p className="muted">Detailed coverage is unavailable for this run version.</p> :
       <div className="table-scroll"><table><thead><tr><th scope="col">Source</th><th scope="col">Extraction state</th></tr></thead><tbody>
-        {result.value.items.map((item) => <tr key={item.segment}><td><button className="text-button" onClick={() => source({ block_id: item.block_id })}>{item.locator} · Segment {Number(item.segment) + 1}</button></td><td><Badge value={item.status} /></td></tr>)}
+        {result.value.items.map((item) => <tr key={item.segment}><td><button className="text-button" onClick={() => source({ block_id: item.block_id })}>{item.locator} · Segment {Number(item.segment) + 1}</button></td><td><Badge value={item.status} />{item.reason && <p className="meta">{human(item.reason)}</p>}</td></tr>)}
       </tbody></table></div>}
       {result.value.total > limit && <div className="pagination"><span>{offset + 1}–{Math.min(offset + limit, result.value.total)} of {result.value.total}</span><div className="button-row">
         <button className="button secondary small" disabled={!offset} onClick={() => setOffset(offset - limit)}>Previous</button>
@@ -206,7 +245,7 @@ function Addenda() {
   const save = useSave()
   const files = documents.filter((file) => file.role !== 'knowledge')
   const documentOptions = [{ value: '', label: 'Select a document' }, ...files.map((file) => ({ value: file.id, label: file.name }))]
-  return <Panel title="Addenda and revisions" subtitle="Compare source versions, review downstream impact, and supersede full replacements." action={<button className="button secondary" disabled={files.length < 2 || Boolean(pending)} onClick={() => setCompare(true)}>Compare versions</button>}>
+  return <Panel title="Addenda and revisions" subtitle="Compare source versions, review downstream impact, and supersede full replacements." action={<IconAction icon={GitCompareArrows} label="Compare versions" disabled={files.length < 2 || Boolean(pending)} onClick={() => setCompare(true)} />}>
     {addenda.length ? <div className="record-list">{[...addenda].reverse().map((item) => {
       const activePair = [item.old_document_id, item.new_document_id].every((id) => files.some((file) => file.id === id && file.active))
       return <article key={item.id} className="record"><div className="item-head"><div><h3>{docName(item.old_document_id)} <span className="muted">to</span> {docName(item.new_document_id)}</h3><p className="meta">{item.changes.length} change groups · {item.affected_requirement_ids.length} requirements · {item.affected_task_ids.length} tasks · {item.affected_draft_ids.length} drafts</p></div><Badge value={item.status} /></div>
@@ -245,7 +284,7 @@ export function KnowledgePage() {
       {files.length ? <div className="record-list">{files.map((file) => <FileCard key={file.id} file={file}>
         <Badge value={file.approved ? eligible.includes(file) ? 'approved' : 'expired' : file.owner ? 'revoked' : 'pending'} />
         {file.owner && <span className="meta">{file.owner}{file.expires_at && ` · Expires ${dateTime(file.expires_at)}`}</span>}
-        <button className="button secondary small" disabled={!file.active || !file.block_count || Boolean(pending)} onClick={() => setApproval(file)}>Review knowledge</button>
+        <IconAction icon={ClipboardCheck} label="Review knowledge" disabled={!file.active || !file.block_count || Boolean(pending)} onClick={() => setApproval(file)} />
         {file.rationale && <details className="details full-width"><summary>Approval rationale</summary><p>{file.rationale}</p></details>}
       </FileCard>)}</div> : <Empty title="No knowledge sources yet" icon={<BookOpen size={24} />}>Upload policies, certifications or approved reference material.</Empty>}
     </Panel>

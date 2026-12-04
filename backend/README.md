@@ -30,15 +30,20 @@ Open http://127.0.0.1:8000/docs and enter the token in **Authorize**. Direct HTT
 - `ai.py` — streaming Ollama client, structured output validation, BM25 + vector retrieval, and evidence-backed drafts.
 - `extraction.py`, `extraction_jobs.py` — source segments, targeted recall, evidence checks, and persisted batch checkpoints.
 - `model_config.py` — local model catalog, download and warm-up state, and persisted selection.
+- `claude.py` — Anthropic model access, structured streaming, and Windows encryption for saved API keys.
 - `store.py` — workspace-scoped SQLite, original hashes, JSON records and audit log.
 - `main.py` — FastAPI API, intake, review, workflows, exports, validation. No binding release endpoint.
 - `pyproject.toml` — dependencies; `uv sync` resolves a lockfile locally. Python 3.12 is recommended; 3.14 is not tested.
-- `test_core.py` — real parser/API tests and mocked model outputs; `sample_sweep.py` — offline archive inspection; `evaluate.py` — exact-evidence gold-set metric.
-- `sample_report.json` — actual archive sweep metadata (file names, warnings and counts, not extracted document contents). `openapi.json` — API schema snapshot. Do not share these outside authorized project users.
+- `tests/` — real parser and API tests, extraction regressions, and model-provider tests.
+- `openapi.json` — API schema snapshot. The offline archive sweep and exact-evidence scoring tools are in `../evaluation/tools/`. The recorded sample metadata is in `../evaluation/reports/sample_report.json`.
 
 ## Frontend integration
 
 The React frontend uses the FastAPI contract. Vite supplies the bearer token on the server, and document parsing and model calls remain in the backend. Keep one workspace per opportunity or customer pack.
+
+Use `GET /api/ai/config` to inspect the active provider and model states. `POST /api/ai/config/use` accepts a local `model` and a `kind` of `generation` or `embedding`. It downloads missing weights and verifies the model before saving the selection. Model switches keep the previous selection on failure. Existing knowledge vectors are scoped to the model and digest. Re-index approved sources after changing embedding models.
+
+`POST /api/ai/config/claude` takes the model ID, `consent: true`, and an Anthropic `api_key` when no key has been saved or when replacing it. The backend checks the key against the Anthropic Models API and stores it encrypted for the Windows user. Configuration responses expose key presence only. `DELETE /api/ai/config/claude` removes the saved key and resumes Ollama generation. Anthropic handles generation only after explicit activation. No Claude request is sent during startup.
 
 Documents shows per-file parsing results, original downloads, source blocks, extraction runs and addendum changes. An extraction can finish processing all segments and still miss a fact. Review the per-segment coverage and any parser warnings before relying on the matrix. Compliance records requirement reviews and selected-scope issue findings. Knowledge approvals control the evidence available for response drafts. Review & Export displays blocking and manual checks. Reviewer names are informational. The application uses one local operator credential and the exports are drafts.
 
@@ -48,11 +53,16 @@ Prefix every route below with `/api/workspaces/{w}` after `POST /api/workspaces`
 
 List active workspaces with `GET /api/workspaces` and list Trash with `GET /api/workspaces?deleted=true`. Workspace edits use `PATCH /api/workspaces/{w}` with the fields to change and an optional `expected_revision`. Legacy records start at revision 1. `DELETE /api/workspaces/{w}` moves the workspace to Trash, and `POST /api/workspaces/{w}/restore` restores it. Both accept `expected_revision` as a query parameter. A stale revision returns 409.
 
+Empty Trash with `DELETE /api/workspaces/trash` and a JSON `expected_revisions` object mapping every displayed Trash workspace ID to its revision. It returns `deleted_count` and rejects a changed Trash snapshot with 409.
+
 | Action | Route |
 |---|---|
 | Upload | `POST /documents` multipart `files`, `role=bid|knowledge|addendum`, `ocr=true`, `tables=true` |
 | View | `GET /documents`, `GET /documents/{d}/blocks`, `GET /documents/{d}/original`, `GET /evidence/{b}` |
+| Edit | `PATCH /documents/{d}` with `name`, `role=bid|addendum` and `expected_revision`. Keep the existing file extension. |
+| Delete | `DELETE /documents/{d}?expected_revision=1` removes the file, its extraction runs and requirements supported solely by that file. Use the current revision, or 1 for a legacy document. |
 | Extract | `POST /documents/{d}/extract` JSON `{ "second_pass": true }`; `GET /runs` |
+| Explain | `POST /requirements/{r}/explain` saves source-checked plain-language display text without changing the review decision or original statement. |
 | Compliance | `GET /requirements`, `PATCH /requirements/{r}`, `POST /requirements` for missed items with exact source evidence |
 | Knowledge | Upload with role `knowledge`, `POST /documents/{d}/knowledge-approval`, `POST /knowledge/index`, `POST /knowledge/search` |
 | Draft | Accept extraction first, `POST /requirements/{r}/draft`, `GET /drafts`, `PATCH /drafts/{d}` |
@@ -77,30 +87,30 @@ The parser also supports TXT, Markdown, CSV, TSV, plain and HTML EML, common ras
 ```powershell
 uv run pytest -q
 # Offline inventory (native text, no OCR/table detection):
-uv run python sample_sweep.py "C:\path\RFQ-RFI-SampleData.zip"
+uv run python ..\evaluation\tools\sample_sweep.py "C:\path\RFQ-RFI-SampleData.zip"
 # Detailed audit (may take substantial time):
-uv run python sample_sweep.py "C:\path\RFQ-RFI-SampleData.zip" --ocr --tables --out detailed_report.json
+uv run python ..\evaluation\tools\sample_sweep.py "C:\path\RFQ-RFI-SampleData.zip" --ocr --tables --out ..\.runtime\evaluation\detailed_report.json
 ```
 
 The supplied 87-file archive was swept with legacy conversion enabled and OCR and table detection disabled. All 87 files were readable. The sweep found 20,917 blocks and 2,812,552 characters, with parser warnings for 34 files and OCR candidates in 12 PDFs. Backend tests exercise parsing, synthetic image OCR, API validation, deterministic model responses, exports and isolation of record IDs. The browser verification uses real Ollama models with short test documents. A labeled customer corpus, production concurrency testing and parser hardening are outside this verification.
 
 Gold set: choose complete packs from each business domain, including addenda, scanned pages, multi-column tables and Excel questionnaires. SMEs independently label atomic obligations and precise source evidence; adjudicate disagreements. Export results as JSON, compare accepted/extracted items to gold manually (see evaluate.py for conservative exact-evidence matching). Track recall/precision/F1 by document type and category, mandatory/deadline recall, numeric value accuracy, citation location and semantic entailment, unsupported-claim rate, OCR quality, latency, and review acceptance. Proposed acceptance targets (not achieved): mandatory recall >=98%, overall recall >=95%, citation exactness >=99%, zero unsupported material commitments after review. Use held-out packs; do not train/test on same source. Every new model/parser version requires regression testing.
 
-From the repository root, run the local benchmark with the original Wakefit PDFs and a writable fixture directory. The runner reuses generated files to keep byte-level identity across comparisons. Its phrase-based matching uses the provisional labels in `tests/extraction_corpus.py`. It reports unmatched predictions for adjudication and measures quote agreement with parsed source text. The fixture results do not replace an independent gold review.
+From the repository root, run the local benchmark with the original Wakefit PDFs and a writable fixture directory. The runner reuses generated files to keep byte-level identity across comparisons. Its phrase-based matching uses the provisional labels in `evaluation/tools/extraction_corpus.py`. It reports unmatched predictions for adjudication and measures quote agreement with parsed source text. The fixture results do not replace an independent gold review.
 
 ```powershell
 $wakefit = 'C:\path\to\Conversational Ecom Bot for Making Recommendation.pdf'
 $holdout = 'C:\path\to\Escalation Response and Tracking.pdf'
-backend\.venv\Scripts\python.exe tests\benchmark_extraction.py --wakefit $wakefit --holdout $holdout --work .runtime/benchmark/fixtures --out .runtime/benchmark/results.json --models qwen3.5:4b --recall
+backend\.venv\Scripts\python.exe evaluation\tools\benchmark_extraction.py --wakefit $wakefit --holdout $holdout --work .runtime/benchmark/fixtures --out .runtime/benchmark/results.json --models qwen3.5:4b --recall
 ```
 
-For a baseline replay, supply `--baseline-snapshot` with the directory containing the previous `baseline_ai.py` and `baseline_parsers.py` snapshots. Keep the model tag, fixtures and local Ollama configuration fixed. For the three-model Wakefit run, use `--wakefit-only --models qwen3.5:4b qwen3:4b qwen3:8b` and omit the holdout option.
+For a baseline replay, supply `--baseline-snapshot` with the directory containing the previous `baseline_ai.py` and `baseline_parsers.py` snapshots. Keep the model tag, fixtures and local Ollama configuration fixed. For a Wakefit-only comparison, use `--wakefit-only --models qwen3.5:4b qwen3:4b` and omit the holdout option.
 
 Use `--annotation-packet` in place of `--models qwen3.5:4b --recall` to generate source text, source hashes, locators, parser warnings, and blank annotations without running Ollama. Add `--real-sample-root` with the unpacked sample archive directory to include the real Word, Excel and PowerPoint files. Keep the packet local. Give two reviewers separate copies and the original files without the model predictions. Each reviewer records one atomic fact per annotation with `block`, `start`, `end` (zero-based, exclusive end), `type`, `category` and `mandatory`. Review every block, including blocks with no facts, and check warnings and OCR against the original. Reconcile the two copies against the originals before using the resolved labels in an acceptance test.
 
 ### December 2026 local benchmark
 
-Ollama logs and the saved Wakefit runs confirmed four 300-second attempts on `qwen3:14b`. Ollama offloaded 21 of 41 layers and was still decoding at approximately 5.5 tokens per second. In the identical-file replay on `qwen3.5:4b`, the previous pipeline completed its first Wakefit call, hit the output limit twice on the second pass and saved no results for that document.
+In the identical-file replay on `qwen3.5:4b`, the previous pipeline completed its first Wakefit call, hit the output limit twice on the second pass and saved no results for that document.
 
 All models in the 4,096-token Wakefit comparison fit fully in VRAM on the RTX 5060 Laptop GPU. Cold time is the model load after unloading that model. Warm time includes parsing and all extraction work after loading.
 
@@ -108,9 +118,8 @@ All models in the 4,096-token Wakefit comparison fit fully in VRAM on the RTX 50
 | --- | ---: | ---: | ---: | ---: | ---: |
 | `qwen3.5:4b` | 3.14 GB | 5.02 s | 14.35 s | 77.9 tokens/s | 12 of 12 |
 | `qwen3:4b` | 3.18 GB | 2.33 s | 18.28 s | 97.4 tokens/s | 9 of 12 |
-| `qwen3:8b` | 5.59 GB | 11.61 s | 23.01 s | 61.3 tokens/s | 12 of 12 |
 
-The default is `qwen3.5:4b`. On the ranking sample it matched the same number of labels as `qwen3:8b` in less time, with one additional unmatched prediction. The final replay used `qwen3.5:4b` for both pipelines on eight files with matching SHA-256 hashes. It included two original Wakefit PDFs and six controlled format fixtures.
+The final replay used the default `qwen3.5:4b` for both pipelines on eight files with matching SHA-256 hashes. It included two original Wakefit PDFs and six controlled format fixtures.
 
 | Measure | Previous pipeline | Updated pipeline |
 | --- | ---: | ---: |
@@ -136,8 +145,8 @@ For an immediate pre-change replay, set `RFP_BENCHMARK_BACKEND` to the earlier b
 ```powershell
 $archive = 'C:\path\RFQ-RFI-SampleData.zip'
 $env:TESSERACT_CMD = 'C:\Program Files\Tesseract-OCR\tesseract.exe'
-backend\.venv\Scripts\python.exe tests\benchmark_universal.py $archive --work .runtime/universal/source-probes --out .runtime/universal/probes.json
-backend\.venv\Scripts\python.exe tests\benchmark_universal.py $archive --work .runtime/universal/source-probes --out .runtime/universal/holdout-annotation-packet.json --source-only
+backend\.venv\Scripts\python.exe evaluation\tools\benchmark_universal.py $archive --work .runtime/universal/source-probes --out .runtime/universal/probes.json
+backend\.venv\Scripts\python.exe evaluation\tools\benchmark_universal.py $archive --work .runtime/universal/source-probes --out .runtime/universal/holdout-annotation-packet.json --source-only
 ```
 
 The probes include a real addendum, Word implementation scope, scanned PDF and two pages of a procurement contract, plus a controlled HTML email. Probe labels cover selected facts. Use the source-only packet and the corresponding originals for an independent, exhaustive annotation round before comparing semantic precision, recall or hallucinations across formats.

@@ -7,7 +7,7 @@ import json
 import time
 import zipfile
 
-from benchmark_extraction import Ollama, benchmark, parse
+from benchmark_extraction import Ollama, available_model_argument, benchmark, parse
 
 
 PROBES={
@@ -66,7 +66,7 @@ def main():
     cli=argparse.ArgumentParser(description=__doc__)
     cli.add_argument('archive',type=Path); cli.add_argument('--work',type=Path,required=True)
     cli.add_argument('--out',type=Path,required=True); cli.add_argument('--source-only',action='store_true')
-    cli.add_argument('--model',default='qwen3.5:4b'); args=cli.parse_args()
+    cli.add_argument('--model',type=available_model_argument,default='qwen3.5:4b'); args=cli.parse_args()
     rows=cases(args.archive,args.work); results=[]
     if args.source_only:
         for file,_,provenance in rows:

@@ -1,8 +1,11 @@
 import assert from 'node:assert/strict'
-import { readFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
 import { chromium } from '../.runtime/browser-test/node_modules/playwright-core/index.mjs'
 
-const url = 'http://127.0.0.1:5173'
+const url = process.env.RFP_TEST_URL || 'http://127.0.0.1:5173'
+const artifacts = process.env.RFP_TEST_ARTIFACTS || '.runtime/browser-test/artifacts'
+await mkdir(artifacts, { recursive: true })
 const long = 360_000
 const browser = await chromium.launch({ channel: process.env.RFP_TEST_BROWSER || 'msedge' })
 const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, acceptDownloads: true })
@@ -42,7 +45,10 @@ async function extract(filename) {
   const run = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Extraction runs', exact: true }) })
     .locator('article').filter({ has: page.getByRole('heading', { name: filename, exact: true }) }).first()
   await run.getByText('Complete', { exact: true }).waitFor({ timeout: long })
-  assert.match(await run.textContent(), /[1-9]\d* new requirements/)
+  await run.getByText('Finding requirements', { exact: true }).waitFor()
+  await run.getByText('Checking against the source', { exact: true }).waitFor()
+  assert.doesNotMatch(await run.textContent(), /batches finished|new requirements/)
+  assert.equal(await button('Extract requirements', card).isEnabled(), true)
 }
 
 async function fillReview(row) {
@@ -73,20 +79,53 @@ try {
   await visible('Local API connected')
   await page.getByRole('link', { name: 'AI Configuration' }).click()
   await button('Cloud Models').click()
-  await visible('This installation runs locally. Ollama handles extraction, issue analysis and drafting.')
+  await visible('Claude Opus 5.5')
+  await visible('Claude Sonnet 5.5')
+  assert.equal(await button('Use claude-opus-5-5').isDisabled(), true)
+  const key = label('Claude API key')
+  assert.equal(await key.getAttribute('type'), 'password')
+  await key.fill('browser-form-check')
+  assert.equal(await button('Use claude-sonnet-5-5').isDisabled(), true)
+  await page.getByRole('checkbox', { name: /I authorize sending/ }).check()
+  assert.equal(await button('Use claude-sonnet-5-5').isEnabled(), true)
   await button('Ollama').click()
-  const chosen = 'qwen3.5:4b'
-  for (const model of ['qwen3:4b', chosen]) {
+  await visible('Gemma 4 12B')
+  async function activateLocal(model) {
     const use = button(`Use ${model}`)
     await use.waitFor()
     if (await use.textContent() !== 'In use') {
       await use.click()
       await page.getByRole('status').filter({ hasText: `${model} · Ready` }).waitFor({ timeout: long })
-      assert.equal(await use.textContent(), 'In use')
+      await use.filter({ hasText: 'In use' }).waitFor({ timeout: long })
     }
   }
+  const embeddingModel = process.env.RFP_TEST_EMBEDDING
+  if (embeddingModel) await activateLocal(embeddingModel)
+  if (process.env.RFP_TEST_GEMMA === '1') {
+    await activateLocal('gemma4:12b')
+    const gemma = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Gemma 4 12B', exact: true }) })
+    console.log('Gemma configuration after warming:', (await gemma.textContent()).trim())
+    await nav('Workspaces')
+    await button('New workspace').first().click()
+    const smoke = `Gemma smoke ${Date.now()}`
+    await label('Opportunity title', dialog('Create workspace')).fill(smoke)
+    await button('Create workspace', dialog('Create workspace')).click()
+    await page.getByRole('heading', { name: smoke, exact: true }).waitFor()
+    await nav('Documents')
+    const sample = 'The supplier shall retain inspection records for 90 days.'
+    await upload('gemma-smoke.txt', sample)
+    await extract('gemma-smoke.txt')
+    await nav('Compliance')
+    await visible(sample)
+    console.log('Gemma returned the cited 90-day requirement through the application.')
+    await page.getByRole('link', { name: 'AI Configuration' }).click()
+  }
+  const chosen = 'qwen3.5:4b'
+  for (const model of ['qwen3:4b', chosen]) {
+    await activateLocal(model)
+  }
   await page.getByRole('navigation').getByRole('link', { name: 'Workspaces', exact: true }).click()
-  console.log('AI Configuration switched between installed models and showed local-only cloud settings')
+  console.log('AI Configuration switched installed models and verified the Claude key and consent controls.')
   await button('New workspace').first().click()
   const title = `Browser RFQ test ${Date.now()}`
   const create = dialog('Create workspace')
@@ -97,13 +136,27 @@ try {
   await page.getByRole('heading', { name: title, exact: true }).waitFor()
   const workspaceId = new URL(page.url()).hash.split('/')[1]
   console.log(`Workspace ${workspaceId} created through the browser`)
-  await page.screenshot({ path: '.runtime/browser-overview.png' })
+  await page.screenshot({ path: join(artifacts, 'overview.png') })
 
   await nav('Documents')
+  await upload('scratch.txt', 'Return the signed cover sheet with the tender.')
+  const scratch = (name) => page.locator('article').filter({ has: page.getByRole('heading', { name, exact: true }), hasText: /blocks/ }).filter({ has: button('Download original') })
+  assert.equal((await button('Edit document', scratch('scratch.txt')).textContent()).trim(), '')
+  assert.equal((await button('Delete document', scratch('scratch.txt')).textContent()).trim(), '')
+  await button('Edit document', scratch('scratch.txt')).click()
+  const editDocument = dialog('Edit document')
+  await label('Filename', editDocument).fill('scratch-addendum.txt')
+  await label('Document role', editDocument).selectOption('addendum')
+  await button('Save document', editDocument).click()
+  await note('Document updated')
+  await button('Delete document', scratch('scratch-addendum.txt')).click()
+  await button('Delete permanently', dialog('Delete document')).click()
+  await note('Document deleted')
+  assert.equal(await scratch('scratch-addendum.txt').count(), 0)
   const originalText = 'The supplier shall retain audit logs for 30 days.'
   await upload('original.txt', originalText)
   const original = page.locator('article').filter({ has: page.getByRole('heading', { name: 'original.txt' }) }).first()
-  const [originalDownload] = await Promise.all([page.waitForEvent('download'), button('Original', original).click()])
+  const [originalDownload] = await Promise.all([page.waitForEvent('download'), button('Download original', original).click()])
   assert.equal(await readFile(await originalDownload.path(), 'utf8'), originalText)
   await button('View source', original).click()
   const source = dialog('Document source')
@@ -125,9 +178,13 @@ try {
 
   await nav('Compliance')
   await visible('Confirm the audit log retention period.')
+  assert.equal(await page.getByText(/Supporting evidence/i).count(), 0)
   const filter = label('Search requirements')
   const rows = page.getByRole('row').filter({ has: button('Review') })
+  assert.equal(await rows.count(), 3)
+  await visible('3 active requirements')
   await filter.fill('retention period')
+  await visible('3 active requirements')
   const first = rows.first()
   await first.getByRole('button', { name: /Source evidence/ }).click()
   const evidence = dialog('Source evidence')
@@ -217,7 +274,7 @@ try {
   await nav('Overview')
   await page.getByRole('heading', { name: title, exact: true }).waitFor()
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), true)
-  await page.screenshot({ path: '.runtime/browser-mobile.png' })
+  await page.screenshot({ path: join(artifacts, 'mobile.png') })
 
   const revisedTitle = `${title} updated`
   await form({ open: 'Edit workspace', title: 'Edit workspace', fields: { 'Opportunity title': revisedTitle, 'Owner': 'Browser reviewer' }, submit: 'Save changes', success: 'Workspace updated' })
@@ -248,13 +305,38 @@ try {
   await nav('Documents')
   const restoredDocument = page.getByRole('article')
     .filter({ has: page.getByRole('heading', { name: 'revision.txt', exact: true }) })
-    .filter({ has: button('Original') })
-  const [restoredDownload] = await Promise.all([page.waitForEvent('download'), button('Original', restoredDocument).click()])
+    .filter({ has: button('Download original') })
+  const [restoredDownload] = await Promise.all([page.waitForEvent('download'), button('Download original', restoredDocument).click()])
   assert.equal(await readFile(await restoredDownload.path(), 'utf8'), 'The supplier shall retain audit logs for 90 days.')
+  if (process.env.RFP_TEST_EMPTY_TRASH === '1') {
+    await nav('Workspaces')
+    const secondTitle = `Second trash fixture ${Date.now()}`
+    await button('New workspace').first().click()
+    await label('Opportunity title', dialog('Create workspace')).fill(secondTitle)
+    await button('Create workspace', dialog('Create workspace')).click()
+    await page.getByRole('heading', { name: secondTitle, exact: true }).waitFor()
+    await button('Delete workspace').click()
+    await button('Move to Trash', dialog('Delete workspace')).click()
+    await button('Restore ' + secondTitle).waitFor()
+    await page.getByRole('link', { name: 'Active workspaces', exact: true }).click()
+    await button(`Delete ${revisedTitle}`).click()
+    await button('Move to Trash', dialog('Delete workspace')).click()
+    await note('Workspace moved to Trash')
+    await page.getByRole('link', { name: 'Trash', exact: true }).click()
+    await button('Restore ' + revisedTitle).waitFor()
+    assert.equal(await page.getByRole('button', { name: /^Restore / }).count(), 2, 'Run Empty Trash against isolated test data')
+    await button('Empty Trash').click()
+    await button('Cancel', dialog('Empty Workspace Trash')).click()
+    assert.equal(await button('Restore ' + revisedTitle).count(), 1)
+    await button('Empty Trash').click()
+    await button('Delete all permanently', dialog('Empty Workspace Trash')).click()
+    await note('2 workspaces permanently deleted')
+    await visible('Trash is empty')
+  }
   assert.deepEqual(errors, [])
   console.log(`Browser end-to-end passed for ${workspaceId}, including mobile editing, deletion, stale links, and restoration with records intact`)
 } catch (error) {
-  await page.screenshot({ path: '.runtime/browser-failure.png', fullPage: true }).catch(() => {})
+  await page.screenshot({ path: join(artifacts, 'failure.png'), fullPage: true }).catch(() => {})
   console.error('Browser test failed at', page.url())
   throw error
 } finally {
